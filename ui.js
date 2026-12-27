@@ -94,9 +94,11 @@ function render() {
   const btn = sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
     : `${mine && V.hand.length === 2 && V.legal.length && !V.pend ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`;
   const score = sch ? `<div>Wir<b>${V.score[us]}</b></div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b>${V.score[1 - us]}</b></div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
+  const pool = {}; for (const e of app.querySelectorAll('.game svg[data-f]')) (pool[e.dataset.f] ||= []).push(e);   // gezeichnete Karten weiterverwenden: kein Flackern
   app.innerHTML = `<div class="game" style="--cw:${cw}px;--tw:${tw}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
   <div class="table">${pl}${mid}</div><div class="act"><p>${prompt()}</p>${btn}</div>
   <div class="hand ${step === 26 && (n - 1) * step + cw > avail ? 'long' : ''} ${dealt !== V.g + V.round ? 'deal' : ''}">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-label="${cardName(c)}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k};${k ? `margin-left:${step - cw}px` : ''}">${cardSVG(c)}</button>`).join('')}</div></div>`;
+  for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
   $('.hand').scrollLeft = scroll; dealt = V.g + V.round; placeFlyer();
   const rk = V.g + V.round + V.phase;
   if (V.phase === 'round' || V.phase === 'game') { if (roundShown !== rk) { roundShown = rk; ending(); } } else if (roundShown) { roundShown = ''; hideSheet(); }
@@ -141,7 +143,7 @@ const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 <li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
 <h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
 <li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
-<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><button class="main" data-a="close">Schliessen</button>`;
+<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><p class="soft">Kartenbilder: Deutschschweizer Blatt aus Hasle b. Burgdorf, um 1850. Quelle: Bibliothèque nationale de France / Wikimedia Commons, gemeinfrei.</p><button class="main" data-a="close">Schliessen</button>`;
 const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="lobby">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
 
 /* ---------- Eingaben ---------- */
