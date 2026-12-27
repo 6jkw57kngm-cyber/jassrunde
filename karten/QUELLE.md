@@ -1,10 +1,12 @@
 # Kartenbilder
 
-## Aktuelles klassisch-modernes Jassrunde-Design
+## Aktuelles Design: Swiss Minimal Edition
 
-Der Kartensatz besteht aus eigenen, eigens für Jassrunde gezeichneten Farbzeichen, Zahlen-, Banner-, Asskarten und der Kartenrückseite in `cards.js`.
-Die zwölf männlichen Hoffiguren (Under, Ober, König) wurden für dieses Projekt mit einer Bildgenerierung neu gestaltet, in `jassrunde-hofkarten.png` abgelegt und pro Karte aus dem Raster gerendert.
-Es wurden keine Kartenbilder eines bestehenden kommerziellen Kartensatzes kopiert.
+Alle Vorderseiten, die zwölf Hoffiguren, Zahlen, Banner, Asse und die gemeinsame Rückseite werden als eigenständige SVG-Vektorgrafiken in `cards.js` erzeugt. Das Design basiert auf einem eigens für Jassrunde entwickelten Entwurf: warme helle Karten, klar erkennbare Rangzeichen, rote Rosen, goldene Schellen, blaue Schilten und grüne Eicheln. Under, Ober und König unterscheiden sich durch Mütze, Federhut und Krone. Es werden keine Bilder externer Kartensätze geladen. Das Spiel ist auch offline verfügbar.
+
+## Früheres klassisch-modernes Design (Archiv)
+
+`jassrunde-hofkarten.png` enthält die zwölf eigens für Jassrunde generierten Hoffiguren der früheren Gestaltung. Der Atlas wird nicht mehr geladen.
 
 ## Historischer Kartensatz (Archiv)
 
