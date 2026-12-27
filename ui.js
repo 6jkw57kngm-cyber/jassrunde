@@ -144,7 +144,7 @@ const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 <li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
 <h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
 <li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
-<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><p class="soft">Kartenbilder: Deutschschweizer Blatt aus Hasle b. Burgdorf, um 1850. Quelle: Bibliothèque nationale de France / Wikimedia Commons, gemeinfrei.</p><button class="main" data-a="close">Schliessen</button>`;
+<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><p class="soft">Kartenbilder: Eigenständiges klassisch-modernes Deutschschweizer Jassrunde-Design. Neu gezeichnete Farbzeichen und illustrierte Hoffiguren.</p><button class="main" data-a="close">Schliessen</button>`;
 const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="lobby">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
 
 /* ---------- Eingaben ---------- */
