@@ -52,7 +52,8 @@ function findWeis(hand) {
 }
 const LEN = { 3: 'Dreiblatt', 4: 'Vierblatt', 5: 'Fünfblatt', 6: 'Sechsblatt', 7: 'Siebenblatt', 8: 'Achtblatt', 9: 'Neunblatt' };
 const weisName = w => w.quad ? 'vier ' + ['', '', '', 'Neuner', 'Banner', 'Under', 'Ober', 'Könige', 'Asse'][w.hi] : `${LEN[w.len]} ${SUITS[w.suit]} bis ${RANKS[w.hi]}`;
-const weisKey = (w, m) => w.pts * 1000 + w.quad * 500 + (m === 5 ? 8 - w.lo : w.hi) * 10 + (w.suit === m ? 1 : 0);
+// Rangfolge: Punkte, dann mehr Karten (eine Folge schlägt vier Gleiche), dann höhere Karte, dann Trumpf.
+const weisKey = (w, m) => w.pts * 1000 + w.len * 100 + (m === 5 ? 8 - w.lo : w.hi) * 10 + (w.suit === m ? 1 : 0);
 
 /* ---------- Computergegner Schieber: Karten zufällig verteilen und ausspielen ---------- */
 function policy(hand, table, m, partnerWins) {

@@ -45,3 +45,79 @@ class Flyer {
   }
   kill() { for (const s of [this.x, this.y, this.s, this.r]) s.stop(); clearTimeout(this.timer); this.el.remove(); }
 }
+
+/* ---------- Auftritte: laufen weiter, auch wenn der Tisch neu gezeichnet wird ---------- */
+const born = new Map();                                                        // Schlüssel -> Startzeit
+const age = key => born.has(key) ? performance.now() - born.get(key) : null;
+function play(el, key, frames, { duration, delay = 0, easing = 'cubic-bezier(.2,.9,.25,1)' }) {
+  const a = age(key); if (a === null || !el) return;
+  if (calm.matches || a >= delay + duration) return;
+  el.animate(frames, { duration, delay: delay - a, easing, fill: 'backwards' });
+}
+const middle = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+/* Ebene über allem: fliegende Kopien, unabhängig vom Spieltisch darunter */
+const fx = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fx' }));
+fx.setAttribute('aria-hidden', 'true');
+function ghost(html, w, frames, opt) {
+  const e = document.createElement('div'); e.className = 'ghost-card'; e.style.width = w + 'px'; e.style.height = w * 1.56 + 'px'; e.innerHTML = html; fx.append(e);
+  const a = e.animate(frames, { fill: 'both', ...opt }); a.onfinish = a.oncancel = () => e.remove(); return e;
+}
+const at = (x, y, w, rot = 0, s = 1, sx = 1) => `translate(${x - w / 2}px,${y - w * .78}px) rotate(${rot}deg) scale(${s * sx},${s})`;
+
+/* Stich einziehen: zusammenschieben, umdrehen, zum Gewinner */
+function collectTrick(cards, to, back) {
+  if (calm.matches || !cards.length) return;
+  const cx = cards.reduce((a, c) => a + c.x, 0) / cards.length, cy = cards.reduce((a, c) => a + c.y, 0) / cards.length;
+  const px = cx + (to[0] - cx) * .18, py = cy + (to[1] - cy) * .18, duration = 720;
+  cards.forEach((c, k) => {
+    const tilt = k * 5 - 8;
+    const e = ghost(c.html + `<i class="back">${back}</i>`, c.w, [
+      { transform: at(c.x, c.y, c.w, c.a), opacity: 1 },
+      { transform: at(px, py, c.w, tilt, .92), opacity: 1, offset: .38 },
+      { transform: at(px, py, c.w, tilt, .92, .04), opacity: 1, offset: .5 },
+      { transform: at(px, py, c.w, tilt, .9), opacity: 1, offset: .62 },
+      { transform: at(to[0], to[1], c.w, 0, .3), opacity: 0 }], { duration, easing: 'ease-in-out' });
+    e.querySelector('.back').animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1, offset: .5 }, { opacity: 1 }], { duration, fill: 'both', easing: 'ease-in-out' });
+  });
+}
+
+/* Karten vom Stapel zum Spieler */
+function dealTo(from, to, n, w, back) {
+  if (calm.matches) return;
+  for (let k = 0; k < Math.min(n, 6); k++) ghost(back, w, [
+    { transform: at(from[0], from[1], w), opacity: 1 },
+    { opacity: 1, offset: .75 },
+    { transform: at(to[0], to[1], w, 12 - k * 5, .55), opacity: 0 }], { duration: 440, delay: k * 90, easing: 'cubic-bezier(.3,.7,.3,1)' });
+}
+
+/* Trumpfansage: gross in der Mitte, danach wandert sie dorthin, wo sie stehen bleibt */
+function announce(html, from, to) {
+  if (calm.matches) return;
+  fx.querySelector('.reveal')?.remove();
+  const e = document.createElement('div'); e.className = 'reveal'; e.innerHTML = html; fx.append(e);
+  const t = (x, y, s) => `translate(${x}px,${y}px) translate(-50%,-50%) scale(${s})`;
+  const a = e.animate([
+    { transform: t(...from, .55), opacity: 0 },
+    { transform: t(...from, 1.05), opacity: 1, offset: .14 },
+    { transform: t(...from, 1), opacity: 1, offset: .22 },
+    { transform: t(...from, 1), opacity: 1, offset: .76, easing: 'cubic-bezier(.5,0,.3,1)' },
+    { transform: t(...to, .2), opacity: 0 }], { duration: 1600, fill: 'both' });
+  a.onfinish = a.oncancel = () => e.remove();
+}
+
+/* Sieg: die vier Jassfarben regnen kurz über den Tisch */
+function celebrate(pips) {
+  if (calm.matches) return;
+  for (let k = 0; k < 28; k++) {
+    const e = document.createElement('div'); e.className = 'confetti'; e.innerHTML = pips[k % pips.length]; fx.append(e);
+    const x = Math.random() * innerWidth, drift = (Math.random() - .5) * 140, spin = (Math.random() - .5) * 540;
+    const a = e.animate([
+      { transform: `translate(${x}px,-40px) rotate(0)`, opacity: 1 },
+      { opacity: 1, offset: .8 },
+      { transform: `translate(${x + drift}px,${innerHeight * (.7 + Math.random() * .35)}px) rotate(${spin}deg)`, opacity: 0 }],
+      { duration: 1700 + Math.random() * 900, delay: Math.random() * 500, easing: 'cubic-bezier(.25,.4,.6,1)', fill: 'both' });
+    a.onfinish = a.oncancel = () => e.remove();
+  }
+}
+const clearFx = () => fx.replaceChildren();

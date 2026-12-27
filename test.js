@@ -6,6 +6,7 @@ require('./test-regressions.js');
 require('./test-cards.js');
 require('./test-quality.js');
 require('./test-view.js');
+require('./test-rules.js');
 const A=require('assert');const c=(s,r)=>s*9+r;
 // Regeln
 A.deepEqual(E.legal([c(0,5),c(1,0)],[c(0,3)],0),[c(0,5),c(1,0)]); // Puur muss nicht

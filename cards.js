@@ -26,7 +26,7 @@ const NUM_LAYOUT = [
   [[28,43],[50,43],[72,43],[28,78],[50,78],[72,78],[28,113],[50,113],[72,113]]
 ];
 function corner(s,r,flip=false){
-  return `<g transform="${flip?'rotate(180 50 78)':'translate(0 0)'}"><text x="14" y="23" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="bold" fill="${SUIT_ACCENT[s]}">${IDX[r]}</text>${pip(s,14,33,.37)}</g>`;
+  return `<g transform="${flip?'rotate(180 50 78)':'translate(0 0)'}"><text x="14" y="23" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="bold" fill="${SUIT_ACCENT[s]}">${IDX[r]}</text>${r===0||r===3?`<path d="M8.5 26.6h11" stroke="${SUIT_ACCENT[s]}" stroke-width="2" stroke-linecap="round"/>`:''}${pip(s,14,r===0||r===3?36:33,.37)}</g>`;
 }
 function numbers(s,r){
   const k=[.74,.66,.65,.57][r];

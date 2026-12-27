@@ -37,8 +37,7 @@ svg{display:block}.si{display:inline-block;vertical-align:-5px;flex:none}
 .p1{right:8px;top:46%;transform:translateY(-50%)}.p2{top:8px;left:50%;transform:translateX(-50%)}.p3{left:8px;top:46%;transform:translateY(-50%)}.p0{bottom:2px;left:50%;transform:translateX(-50%)}
 .backs{display:flex}.backs svg{width:22px}.backs svg+svg{margin-left:-15px}
 .tc{position:absolute;left:50%;top:51%;width:var(--tw);margin:calc(var(--tw)*-.78) 0 0 calc(var(--tw)*-.5);filter:drop-shadow(0 3px 3px #0006);transform:translate(var(--x),var(--y)) rotate(var(--a))}
-.tc.new{animation:in .42s cubic-bezier(.16,1,.3,1)}.tc.win{filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 9px var(--gold));z-index:1}
-@keyframes in{from{transform:translate(calc(var(--x)*3.6),calc(var(--y)*3.6)) rotate(0)}}
+.tc.win{filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 9px var(--gold));z-index:1}
 .panel{position:absolute;inset:auto 10px 6px;margin:auto;max-width:440px;background:var(--mat2);border:2px solid var(--line);border-radius:18px;padding:12px;z-index:5;display:grid;gap:8px}
 .panel strong{font-size:17px}.modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.modes button{display:flex;align-items:center;gap:8px;padding:0 10px;min-height:48px;text-align:left}.modes small{margin-left:auto;color:var(--soft)}
 .said{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:var(--ink);color:var(--dark);border-radius:16px;padding:12px 16px;width:min(320px,88%);display:grid;gap:8px;box-shadow:0 8px 24px #0008}.said div{display:flex;gap:2px}.said div > svg[data-f]{width:32px}
@@ -92,9 +91,7 @@ h1{letter-spacing:-.03em;text-shadow:0 2px 10px rgb(0 0 0/.25)}h2{letter-spacing
 /* Hand und fliegende Karte */
 .hand{touch-action:none}.hand button{touch-action:none;transition:transform .32s var(--spring)}.hand.long,.hand.long button{touch-action:pan-x}
 .hand button:active{transform:translateY(-6px);transition-duration:.08s}.hand button.sel,.hand button.sel:active{transform:translateY(-13px)}
-.hand.deal button{animation:deal .5s var(--spring) backwards;animation-delay:calc(var(--i)*35ms)}@keyframes deal{from{transform:translateY(-38vh) rotate(-14deg);opacity:0}}
 .flyer{position:fixed;left:0;top:0;z-index:15;cursor:grabbing;touch-action:none;filter:drop-shadow(0 12px 14px rgb(0 0 0/.4));will-change:transform}
-.tc.sweep{animation:sweep .34s cubic-bezier(.5,0,.8,.4) forwards;pointer-events:none}@keyframes sweep{to{transform:translate(var(--ex),var(--ey)) rotate(0) scale(.7);opacity:0}}
 .said{background:rgb(255 250 240/.93);animation:rise .4s var(--spring);transform-origin:50% 50%;translate:-50% -50%;transform:none}
 /* Dialog: dickeres, dunkel getöntes Glas, damit Text immer lesbar bleibt */
 #sheet{--p:0;background:rgb(3 20 18/calc(.5*var(--p)))}#sheet.out{pointer-events:none}
@@ -132,3 +129,43 @@ input,label input{font-size:17px}
 .join-request button.ghost{background:none}
 .code{font-size:clamp(36px,12vw,60px);letter-spacing:.08em;overflow-wrap:anywhere}
 @media(max-width:360px){.act{gap:5px}.act button{padding:0 9px}.join-request span{flex-basis:100%}}
+
+/* ---------- Spieltisch: Jassteppich, verdeckte Karten, klare Zugreihenfolge ---------- */
+.table::before{content:"";position:absolute;left:50%;top:51%;width:calc(var(--tw)*3.15);height:min(calc(var(--tw)*3.4),96%);transform:translate(-50%,-50%);border-radius:30px;background:rgb(0 0 0/.09);box-shadow:inset 0 0 0 1px rgb(255 255 255/.09),inset 0 0 0 7px rgb(0 0 0/.07),inset 0 0 0 8px rgb(242 181 29/.22);pointer-events:none}
+.pl span{display:flex;align-items:center;gap:5px;justify-content:center}.pl span .si{vertical-align:0}
+.sch .pl .backs svg{width:19px}.sch .pl .backs svg+svg{margin-left:-14px}
+.sch .p2{max-width:none;grid-auto-flow:column;align-items:center;gap:8px}
+.pl.on span{animation:ring 1.5s ease-out 2}@keyframes ring{0%{box-shadow:0 0 0 0 rgb(242 181 29/.65)}100%{box-shadow:0 0 0 12px rgb(242 181 29/0)}}
+.pl .bubble{animation:pop .42s var(--spring)}@keyframes pop{from{transform:scale(.4);opacity:0}}
+.said > div{animation:rise .45s var(--spring) backwards;animation-delay:.12s}
+.act p.mine{color:#ffd766}
+/* Punktetafel */
+.score > div{position:relative;overflow:visible}.score small{display:block;font-size:11px;line-height:1.1;color:#cfd8d5}
+.score .plus{position:absolute;left:50%;top:100%;margin-top:-6px;font-style:normal;font-weight:800;font-size:15px;color:var(--dark);background:var(--gold);border-radius:99px;padding:1px 8px;z-index:8;pointer-events:none;opacity:0}
+.bar{position:relative;z-index:3}
+/* Handkarten: passen neun nicht nebeneinander, liegen sie in zwei Reihen. Der Platz bleibt die ganze Runde gleich. */
+.hand{display:block}.hand::before,.hand::after{content:none}
+.hand .row{display:flex;width:max-content;margin:0 auto;position:relative}
+.hand .row + .row{margin-top:calc(var(--cw) * -.64)}
+.hand.tall{min-height:calc(var(--cw) * 2.48 + 24px);display:flex;flex-direction:column;justify-content:flex-end}
+.hand.tall .row{flex:none}.hand.tall.long{align-items:flex-start}.hand.tall.long .row{margin-left:0;margin-right:0}
+.hand.mine button:not(.no){transform:translateY(-5px)}.hand.mine button:not(.no):active{transform:translateY(-9px)}
+.hand button.sel,.hand.mine button.sel,.hand.mine button.sel:active{transform:translateY(-17px)}
+.hand button.sel > svg[data-f]{filter:drop-shadow(0 0 3px var(--gold)) drop-shadow(0 0 7px var(--gold))}
+.hand .back{position:absolute;left:0;top:0;width:var(--cw);height:calc(var(--cw) * 1.56);opacity:0;pointer-events:none}.back svg{width:100%;height:100%}
+/* Ebene für Flüge und Ansagen */
+#fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:25}
+.ghost-card{position:absolute;left:0;top:0;filter:drop-shadow(0 5px 6px rgb(0 0 0/.35));will-change:transform}.ghost-card > svg{width:100%;height:100%}
+.ghost-card .back{position:absolute;inset:0;opacity:0}
+.reveal{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:6px;padding:20px 30px 16px;border-radius:30px;background:rgb(255 250 240/.96);color:var(--dark);box-shadow:0 16px 40px rgb(0 0 0/.4);text-align:center;white-space:nowrap;line-height:1.15}
+.reveal b{font-size:22px;letter-spacing:-.01em}.reveal small{font-size:15px;font-weight:600;opacity:.75}
+.confetti{position:absolute;left:0;top:0}
+/* Startseite: der Fächer öffnet sich */
+.fan > svg[data-f]{animation:fan .8s var(--spring) backwards}@keyframes fan{from{transform:translateX(-50%) rotate(0)}}
+/* Wenig Höhe: Trumpfwahl kompakt, damit alles auf den Tisch passt */
+@media(max-height:700px){
+ .panel{gap:6px}.panel strong{display:none}.modes{grid-template-columns:repeat(3,1fr);gap:6px}.modes button{flex-direction:column;justify-content:center;gap:2px;min-height:58px;padding:4px;font-size:14px;line-height:1.1}.modes small{margin:0}.panel>button{min-height:46px}
+ .sch .pl .backs{display:none}.hand.tall{padding-top:10px}.table:has(.panel) .p2{visibility:hidden}
+}
+/* Querformat: alle sechs Trumpfarten in einer Reihe */
+@media(max-height:480px) and (orientation:landscape){.panel{max-width:600px}.modes{grid-template-columns:repeat(6,1fr)}}

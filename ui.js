@@ -2,7 +2,7 @@
 const $ = q => document.querySelector(q), app = $('#app'), sheet = $('#sheet');
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 let pendingJoin = '', pendingStart = null;
-let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, lastTable = '', roundShown = '', confirmLeave = false, lock = null, tt = 0, F = null, swept = '', dealt = '', noClick = false;
+let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, lastTable = '', drawn = [], reveal = false, gain = null, endTimer = 0, roundShown = '', confirmLeave = false, lock = null, tt = 0, F = null, swept = '', dealt = '', noClick = false;
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2600); };
 const act = a => host ? host.act(a) : client && client.act(a);
 const nm = i => i === V.me ? 'Du' : V.seats[i].name;
@@ -11,7 +11,7 @@ document.addEventListener('visibilitychange', awake);
 
 /* ---------- Start ---------- */
 function home(join = '') {
-  dropFlyer(); pendingJoin = ''; pendingStart = null; host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
+  dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); pendingJoin = ''; pendingStart = null; host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
   app.innerHTML = `<div class="page"><div class="fan">${[[7, -24], [17, -8], [23, 8], [32, 24]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div>
   <h1>Jassrunde</h1><p class="soft">Schieber und Tschau Sepp, allein oder zusammen im gleichen WLAN.</p>
   <label>Dein Name<input id="name" maxlength="14" autocomplete="off" value="${esc(store.get('name') || '')}"></label>
@@ -45,6 +45,14 @@ function onView(v) {
   const was = V; V = v; const key = v.g + v.round + v.turn + v.hand?.length + v.phase;
   if (!was || key !== onView.k) { sel = wishFor = tip = -1; tschau = false; } onView.k = key;
   if (was && was.g === 'lobby' && v.g !== 'lobby') { hideSheet(); roundShown = ''; awake(); }
+  if (v.g === 'lobby') { born.clear(); clearFx(); dealt = ''; }
+  else if (was && was.g === v.g && was.round === v.round) {                      // was hat sich verändert?
+    if (v.g === 'sepp') drawn = v.counts.map((n, p) => [p, n - was.counts[p]]).filter(([, n]) => n > 0);
+    else {
+      if (was.mode < 0 && v.mode >= 0) reveal = true;
+      if (v.score[0] !== was.score[0] || v.score[1] !== was.score[1]) { gain = { from: was.score.slice(), d: v.score.map((x, i) => x - was.score[i]) }; born.set('gain', performance.now()); }
+    }
+  }
   render();
 }
 
@@ -87,43 +95,122 @@ function prompt() {
 function render() {
   if (F && F.mode === 'drag') return;                                          // Hand nicht unter dem Finger wegziehen
   if (!V) return; if (V.g === 'lobby') { dropFlyer(); hideSheet(); return lobby(); }
-  const H = app.clientHeight, W = Math.min(innerWidth, 760), n = V.hand.length, cw = Math.max(46, Math.min(W * .245, H * .165, 118)), tw = Math.max(44, Math.min(W * .215, H * .125, 150));
-  const avail = W - 20, step = n > 1 ? Math.max(44, Math.min(cw + 6, (avail - cw) / (n - 1))) : cw, longHand = (n - 1) * step + cw > avail, sch = V.g === 'schieber', mine = V.turn === V.me, us = V.me % 2;
+  const H = app.clientHeight, W = Math.min(innerWidth, 760), n = V.hand.length, avail = W - 20, sch = V.g === 'schieber', mine = V.turn === V.me, us = V.me % 2;
+  let cw = Math.max(46, Math.min(W * .245, H * .165, 118));
+  const tall = 8 * 44 + cw > avail && H > 500;                                  // neun Karten passen nicht in eine Reihe
+  if (tall) cw = Math.max(46, Math.min(cw, H * .14));
+  const rows = tall && (n - 1) * 44 + cw > avail ? 2 : 1, per = Math.ceil(n / rows), tw = Math.max(44, Math.min(W * .23, H * (tall ? .118 : .125), 150));
+  const step = per > 1 ? Math.max(44, Math.min(cw + 6, (avail - cw) / (per - 1))) : cw, longHand = (per - 1) * step + cw > avail;
   const nt = noteText(), scroll = $('.hand')?.scrollLeft || 0;
   const pl = V.seats.map((s, i) => { const p = placeOf(i), note = nt && V.noteP === i ? `<div class="bubble">${esc(nt)}</div>` : ''; if (!p) return note ? `<div class="pl p0">${note}</div>` : '';
-    return `<div class="pl p${p} ${V.turn === i ? 'on' : ''} ${s.off ? 'off' : ''}"><span>${esc(s.name)}</span>${sch ? (V.mode < 0 && V.fore === i ? '<em>Vorhand</em>' : '') : `<div class="backs">${backSVG.repeat(Math.min(V.counts[i], 7))}</div><em>${V.counts[i]} ${V.counts[i] === 1 ? 'Karte' : 'Karten'}</em>`}${note}</div>`; }).join('');
+    const backs = `<div class="backs" aria-hidden="true">${backSVG.repeat(Math.min(V.counts[i], sch ? 9 : 7))}</div>`;
+    return `<div data-p="${i}" class="pl p${p} ${V.turn === i ? 'on' : ''} ${s.off ? 'off' : ''}"><span>${esc(s.name)}${sch && V.mode >= 0 && V.by === i ? suitIcon(V.mode, 17) : ''}</span>${sch ? backs + (V.mode < 0 && V.fore === i ? '<em>Vorhand</em>' : '') : `${backs}<em>${V.counts[i]} ${V.counts[i] === 1 ? 'Karte' : 'Karten'}</em>`}${note}</div>`; }).join('');
   let mid = '';
   if (sch) {
-    const xy = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]], key = V.played.length + '/' + V.round;
-    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = xy[placeOf(s)], nw = k === V.table.length - 1 && key !== lastTable && !(F && F.c === c); return `<div data-c="${c}" role="img" aria-label="${esc(nm(s))}: ${cardName(c)}" class="tc ${nw ? 'new' : ''} ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
-    if (V.last && !V.table.length && swept !== key) { const [ex, ey] = xy[placeOf(V.last.w)]; mid += V.last.cards.map((c, k) => { const [x, y] = xy[placeOf((V.last.lead + k) % 4)]; return `<div class="tc sweep" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg;--ex:${ex * tw * 4}px;--ey:${ey * tw * 5}px">${cardSVG(c)}</div>`; }).join(''); }
-    swept = key;
+    const key = V.played.length + '/' + V.round;
+    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = XY[placeOf(s)];
+      if (k === V.table.length - 1 && key !== lastTable && !(F && F.c === c)) born.set('t' + V.round + ':' + c, performance.now());
+      return `<div data-c="${c}" data-s="${s}" role="img" aria-label="${esc(nm(s))}: ${cardName(c)}" class="tc ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
     if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
     if (V.said) mid += `<div class="said">${V.said.map(w => `<p><b>${esc(nm(w.p))}:</b> ${esc(w.n)}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div>`).join('')}</div>`;
   } else {
-    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc ${k === a.length - 1 && render.top !== c && !(F && F.c === c) ? 'new' : ''}" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
+    if (render.top !== V.top && !(F && F.c === V.top)) born.set('t' + V.round + ':' + V.top, performance.now());
+    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
     if (wishFor >= 0) mid += `<div class="panel"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
   const btn = (sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
     : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`) + (sel >= 0 && canPlay(sel) ? selectedPlayButton() : '') + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
-  const score = sch ? `<div>Wir<b>${V.score[us]}</b></div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b>${V.score[1 - us]}</b></div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
+  const tricks = t => V.mode >= 0 ? `<small>${V.won[t]} ${V.won[t] === 1 ? 'Stich' : 'Stiche'}</small>` : '';
+  const score = sch ? `<div>Wir<b data-t="${us}">${V.score[us]}</b>${tricks(us)}</div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b data-t="${1 - us}">${V.score[1 - us]}</b>${tricks(1 - us)}</div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
   const pool = {}; for (const e of app.querySelectorAll('.game svg[data-f]')) (pool[e.dataset.f] ||= []).push(e);   // gezeichnete Karten weiterverwenden: kein Flackern
-  app.innerHTML = `<div class="game" style="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
+  const taken = sch && V.last && !V.table.length ? [...app.querySelectorAll('.table .tc[data-c]')].map(e => { const [x, y] = middle(e); return { x, y, w: e.offsetWidth, a: parseFloat(e.style.getPropertyValue('--a')) || 0, html: e.innerHTML }; }) : [];
+  const hk = V.g + V.round;
+  if (dealt !== hk) born.set('d' + hk, performance.now());
+  const dealing = !calm.matches && age('d' + hk) < 1200;
+  const card = (c, k) => { const no = mine && V.phase === 'play' && !V.legal.includes(c); return `<button data-a="card" data-i="${c}" aria-pressed="${sel === c}" aria-disabled="${no}" aria-label="${esc(cardName(c))}${no ? ', jetzt nicht erlaubt' : ''}" class="${no ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`; };
+  const hand = [0, 1].slice(0, rows).map(r => `<div class="row">${V.hand.slice(r * per, (r + 1) * per).map((c, k) => card(c, r * per + k)).join('')}</div>`).join('');
+  app.innerHTML = `<div class="game ${sch ? 'sch' : ''}" style="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
   <div class="table">${pl}${mid}</div><div class="act"><p>${prompt()}</p>${btn}</div>
-   <div class="hand ${longHand ? 'long' : ''} ${dealt !== V.g + V.round ? 'deal' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-pressed="${sel === c}" aria-disabled="${mine && V.phase === 'play' && !V.legal.includes(c)}" aria-label="${esc(cardName(c))}${mine && V.phase === 'play' && !V.legal.includes(c) ? ', jetzt nicht erlaubt' : ''}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k}">${cardSVG(c)}</button>`).join('')}</div></div>`;
+   <div class="hand ${longHand ? 'long' : ''} ${tall ? 'tall' : ''} ${mine && V.phase === 'play' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${hand}</div></div>`;
   for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
-  $('.hand').scrollLeft = scroll; dealt = V.g + V.round; placeFlyer();
+  $('.hand').scrollLeft = scroll; dealt = hk; if (mine) $('.act p').classList.add('mine'); placeFlyer();
+  animate(hk, taken);
   if (fe && fe.a) ($(`#app [data-a="${fe.a}"]${fe.i ? `[data-i="${fe.i}"]` : ''}`) || $('.hand button') || $('.bar button'))?.focus({ preventScroll: true });
   speak();
   const rk = V.g + V.round + V.phase;
-  if (V.phase === 'round' || V.phase === 'game') { if (roundShown !== rk) { roundShown = rk; ending(); } } else if (roundShown) { roundShown = ''; hideSheet(); }
+  if (V.phase === 'round' || V.phase === 'game') {
+    if (roundShown !== rk) {                                                    // erst den letzten Stich einziehen lassen
+      roundShown = rk; clearTimeout(endTimer);
+      endTimer = setTimeout(() => { if (V && V.g + V.round + V.phase === rk) { ending(); if (won()) celebrate([0, 1, 2, 3].map(i => suitIcon(i, 26))); } }, calm.matches ? 0 : 800);
+    }
+  } else if (roundShown) { roundShown = ''; clearTimeout(endTimer); hideSheet(); }
+}
+const XY = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]];
+const won = () => V.g === 'sepp' ? V.w === V.me : V.phase === 'game' ? V.winner === V.me % 2 : V.match === V.me % 2;
+/* Von wo aus spielt jemand? Beim eigenen Platz unten aus der Hand. */
+function seatPoint(p) {
+  const e = $(`.pl[data-p="${p}"]`); if (p !== V.me && e) return middle(e);
+  const h = $('.hand').getBoundingClientRect(); return [h.left + h.width / 2, h.top + h.height * .4];
+}
+function animate(hk, taken) {
+  const table = $('.table').getBoundingClientRect(), centre = [table.left + table.width / 2, table.top + table.height * .51];
+  // Austeilen: beim Schieber in Dreierpaketen, von der Tischmitte her, verdeckt und dann umgedreht
+  for (const b of app.querySelectorAll('.hand button')) {
+    const k = +b.style.getPropertyValue('--i'), [x, y] = middle(b), dx = centre[0] - x, dy = centre[1] - y;
+    const delay = V.g === 'schieber' ? Math.floor(k / 3) * 170 + (k % 3) * 45 : k * 65;
+    play(b, 'd' + hk, [
+      { transform: `translate(${dx}px,${dy}px) rotate(-10deg) scale(.5,.5)`, opacity: 0 },
+      { opacity: 1, offset: .08 },
+      { transform: 'translate(0,0) rotate(0) scale(1,1)', offset: .66 },
+      { transform: 'translate(0,-6px) rotate(0) scale(.04,1)', offset: .82 },
+      { transform: getComputedStyle(b).transform }], { duration: 640, delay });
+    play(b.querySelector('.back'), 'd' + hk, [{ opacity: 1 }, { opacity: 1, offset: .82 }, { opacity: 0, offset: .82 }, { opacity: 0 }], { duration: 640, delay });
+  }
+  // Ausgespielte Karte: kommt vom Platz des Spielers
+  for (const e of app.querySelectorAll('.table .tc[data-c]')) {
+    const c = e.dataset.c, key = 't' + V.round + ':' + c; if (age(key) === null || (F && F.c === +c)) continue;
+    const from = V.g === 'schieber' ? seatPoint(+e.dataset.s) : V.noteP >= 0 ? seatPoint(V.noteP) : middle($('.stock'));   // Startkarte: vom Stapel
+    const x = e.style.getPropertyValue('--x'), y = e.style.getPropertyValue('--y'), a = parseFloat(e.style.getPropertyValue('--a')) || 0;
+    play(e, key, [
+      { transform: `translate(${from[0] - centre[0]}px,${from[1] - centre[1]}px) rotate(${a - 28}deg) scale(.45)`, opacity: .3 },
+      { transform: `translate(${x},${y}) rotate(${a}deg) scale(1.07)`, opacity: 1, offset: .76 },
+      { transform: `translate(${x},${y}) rotate(${a}deg) scale(1)` }], { duration: 440 });
+  }
+  if (V.g === 'schieber' && taken.length === 4 && V.last) collectTrick(taken, seatPoint(V.last.w), backSVG);
+  const stock = $('.stock svg');
+  if (stock && drawn.length) for (const [p, n] of drawn) dealTo(middle(stock), seatPoint(p), n, stock.getBoundingClientRect().width, backSVG);
+  drawn = [];
+  if (reveal && V.mode >= 0) {
+    const slot = $('.score .t');
+    announce(`${suitIcon(V.mode, 76)}<b>${V.mode < 4 ? MODES[V.mode] + ' ist Trumpf' : MODES[V.mode]}</b><small>${V.by === V.me ? 'Du bestimmst' : esc(nm(V.by)) + ' bestimmt'}</small>`, [centre[0], centre[1]], middle(slot));
+  }
+  reveal = false;
+  countUp();
+}
+/* Punkte zählen hoch, der Zuwachs steigt als Zahl auf */
+function countUp() {
+  if (!gain || calm.matches || age('gain') > 1400) return;
+  const g = gain, step = () => {
+    if (gain !== g || !V || V.g !== 'schieber') return;
+    const t = Math.min(1, age('gain') / 700), e = 1 - (1 - t) ** 3;
+    for (const b of app.querySelectorAll('.score b[data-t]')) b.textContent = Math.round(g.from[+b.dataset.t] + g.d[+b.dataset.t] * e);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step();
+  for (const b of app.querySelectorAll('.score b[data-t]')) {
+    const d = g.d[+b.dataset.t]; if (d <= 0) continue;
+    const chip = Object.assign(document.createElement('i'), { className: 'plus', textContent: '+' + d }); chip.setAttribute('aria-hidden', 'true'); b.parentNode.append(chip);
+    play(chip, 'gain', [{ transform: 'translate(-50%,8px) scale(.8)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1.1)', opacity: 1, offset: .2 }, { opacity: 1, offset: .75 }, { transform: 'translate(-50%,-8px)', opacity: 0 }], { duration: 1400, easing: 'ease-out' });
+    setTimeout(() => chip.remove(), 1400);
+  }
 }
 
 /* Für VoiceOver: letzte Karte und wer dran ist, nur bei Änderungen */
 function speak() {
   const l = V.g === 'schieber' ? V.played[V.played.length - 1] : null, card = l ? `${nm(l.p)}: ${cardName(l.c)}. ` : V.g === 'sepp' ? `Oben liegt ${cardName(V.top)}. ` : '';
-  const p = $('.act p').textContent, t = p ? card + p : '', e = $('#say'); if (e.textContent !== t) e.textContent = t;
+  const trump = V.g === 'schieber' && V.mode >= 0 && !V.played.length ? `${MODES[V.mode]}${V.mode < 4 ? ' ist Trumpf' : ''}. ` : '';
+  const p = $('.act p').textContent, t = p ? trump + card + p : '', e = $('#say'); if (e.textContent !== t) e.textContent = t;
 }
 
 /* ---------- Dialoge ---------- */
@@ -162,7 +249,7 @@ const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 <li>Vorhand bestimmt Trumpf, Obenabe oder Undenufe, oder schiebt zum Partner. Ausspielen tut immer die Vorhand.</li>
 <li>Farbe angeben oder trumpfen. Untertrumpfen ist verboten, ausser du hast nur noch Trumpf. Den Trumpf-Under musst du nie angeben.</li>
 <li>Trumpf: Under 20, Neun 14. Sonst: Ass 11, Banner 10, König 4, Ober 3, Under 2. Bei Obenabe und Undenufe zählen Achter 8. Letzter Stich 5, Match 100.</li>
-<li>Weis: Dreiblatt 20, Vierblatt 50, Fünfblatt 100, danach je 50 mehr. Vier gleiche 100, vier Neuner 150, vier Under 200. Nur das Team mit dem besten Weis schreibt. Das Spiel weist automatisch, auch Stöck (20).</li>
+<li>Weis: Dreiblatt 20, Vierblatt 50, Fünfblatt 100, danach je 50 mehr. Vier gleiche 100, vier Neuner 150, vier Under 200. Nur das Team mit dem besten Weis schreibt. Bei gleich vielen Punkten gilt eine Folge mehr als vier Gleiche. Das Spiel weist automatisch, auch Stöck (20).</li>
 <li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
 <h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
 <li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
@@ -225,7 +312,7 @@ function startDrag(e, c, el) {
   const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
   const up = e => {
     if (e.pointerId !== id) return; stop(); if (!on || !F) return; noClick = true; setTimeout(() => noClick = false, 60);
-    const v = e.type === 'pointerup' ? t.vel() : [0, 0], hy = $('.hand') ? $('.hand').getBoundingClientRect().top : 0, thrown = F.y.x + project(v[1]) < hy - F.h * .1;
+    const v = e.type === 'pointerup' ? t.vel() : [0, 0], hy = $('.hand') ? $('.hand').getBoundingClientRect().top : 0, end = F.y.x + project(v[1]), thrown = end < hy - F.h * .1 || base[1] - end > F.h * .8;
     if (thrown && canPlay(c) && !needWish(c)) return send(c, undefined, v);
     if (thrown && canPlay(c)) { sel = wishFor = c; } else if (thrown) whyNot(c);
     F.mode = 'back'; F.v = canPlay(c) ? v : [0, 0]; render();
