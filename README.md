@@ -11,5 +11,5 @@ Die Geräte finden sich über den öffentlichen Vermittlungsserver von PeerJS un
 Dafür braucht es Internet. «Allein spielen» geht nach dem ersten Laden auch offline.
 
 ## Dateien
-`engine.js` Regeln und Computergegner, `cards.js` Kartenbilder, `net.js` Verbindung, `ui.js` Oberfläche, `test.js` Regeltests (`node test.js`).
+`engine.js` Regeln und Computergegner, `cards.js` Kartenbilder, `net.js` Verbindung, `motion.js` Federn und Kartenflug, `ui.js` Oberfläche, `test.js` Regeltests (`node test.js`).
 PeerJS 1.5.4 ist unter der MIT-Lizenz eingebunden (`peerjs-LICENSE.txt`).

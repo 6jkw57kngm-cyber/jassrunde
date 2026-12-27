@@ -1,7 +1,7 @@
 {
 const $ = q => document.querySelector(q), app = $('#app'), sheet = $('#sheet');
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, lastTable = '', roundShown = '', confirmLeave = false, lock = null, tt = 0;
+let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, lastTable = '', roundShown = '', confirmLeave = false, lock = null, tt = 0, F = null, swept = '', dealt = '', noClick = false;
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2600); };
 const act = a => host ? host.act(a) : client && client.act(a);
 const nm = i => i === V.me ? 'Du' : V.seats[i].name;
@@ -10,7 +10,7 @@ document.addEventListener('visibilitychange', awake);
 
 /* ---------- Start ---------- */
 function home(join = '') {
-  host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
+  dropFlyer();   host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
   app.innerHTML = `<div class="page"><div class="fan">${[[7, -24], [17, -8], [23, 8], [32, 24]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div>
   <h1>Jassrunde</h1><p class="soft">Schieber und Tschau Sepp, allein oder zusammen im gleichen WLAN.</p>
   <label>Dein Name<input id="name" maxlength="14" autocomplete="off" value="${esc(store.get('name') || '')}"></label>
@@ -67,12 +67,13 @@ function prompt() {
   if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
   if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
   if (wishFor >= 0) return 'Welche Farbe wünschst du?';
-  if (sel >= 0) return 'Nochmals tippen zum Spielen';
+  if (sel >= 0) return 'Nochmals tippen oder hochziehen';
   if (V.g === 'sepp') return V.pend ? (V.legal.length ? `7 legen oder ${V.pend} ziehen` : `Du musst ${V.pend} ziehen`) : V.again ? 'Ass: Du legst nochmals' : V.legal.length ? 'Du bist dran' : 'Keine passende Karte';
   return V.table.length ? 'Du bist dran' : 'Du spielst aus';
 }
 function render() {
-  if (!V) return; if (V.g === 'lobby') { hideSheet(); return lobby(); }
+  if (F && F.mode === 'drag') return;                                          // Hand nicht unter dem Finger wegziehen
+  if (!V) return; if (V.g === 'lobby') { dropFlyer(); hideSheet(); return lobby(); }
   const H = app.clientHeight, W = Math.min(innerWidth, 760), n = V.hand.length, cw = Math.max(46, Math.min(W * .245, H * .165, 118)), tw = Math.max(44, Math.min(W * .215, H * .125, 150));
   const avail = W - 20, step = n > 1 ? Math.max(26, Math.min(cw + 6, (avail - cw) / (n - 1))) : cw, sch = V.g === 'schieber', mine = V.turn === V.me, us = V.me % 2;
   const nt = noteText(), scroll = $('.hand')?.scrollLeft || 0;
@@ -81,12 +82,13 @@ function render() {
   let mid = '';
   if (sch) {
     const xy = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]], key = V.played.length + '/' + V.round;
-    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = xy[placeOf(s)], nw = k === V.table.length - 1 && key !== lastTable; return `<div class="tc ${nw ? 'new' : ''} ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
+    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = xy[placeOf(s)], nw = k === V.table.length - 1 && key !== lastTable && !(F && F.c === c); return `<div data-c="${c}" class="tc ${nw ? 'new' : ''} ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
+    if (V.last && !V.table.length && swept !== key) { const [ex, ey] = xy[placeOf(V.last.w)]; mid += V.last.cards.map((c, k) => { const [x, y] = xy[placeOf((V.last.lead + k) % 4)]; return `<div class="tc sweep" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg;--ex:${ex * tw * 4}px;--ey:${ey * tw * 5}px">${cardSVG(c)}</div>`; }).join(''); }
+    swept = key;
     if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
     if (V.said) mid += `<div class="said">${V.said.map(w => `<p><b>${esc(nm(w.p))}:</b> ${w.n}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div>`).join('')}</div>`;
   } else {
-    const key = V.round + '/' + V.top + '/' + V.counts;
-    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div class="tc ${k === a.length - 1 && render.top !== c ? 'new' : ''}" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
+    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" class="tc ${k === a.length - 1 && render.top !== c && !(F && F.c === c) ? 'new' : ''}" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
     if (wishFor >= 0) mid += `<div class="panel"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
   const btn = sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
@@ -94,21 +96,41 @@ function render() {
   const score = sch ? `<div>Wir<b>${V.score[us]}</b></div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b>${V.score[1 - us]}</b></div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
   app.innerHTML = `<div class="game" style="--cw:${cw}px;--tw:${tw}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
   <div class="table">${pl}${mid}</div><div class="act"><p>${prompt()}</p>${btn}</div>
-  <div class="hand">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-label="${cardName(c)}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="${k ? `margin-left:${step - cw}px` : ''}">${cardSVG(c)}</button>`).join('')}</div></div>`;
-  $('.hand').scrollLeft = scroll;
+  <div class="hand ${step === 26 && (n - 1) * step + cw > avail ? 'long' : ''} ${dealt !== V.g + V.round ? 'deal' : ''}">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-label="${cardName(c)}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k};${k ? `margin-left:${step - cw}px` : ''}">${cardSVG(c)}</button>`).join('')}</div></div>`;
+  $('.hand').scrollLeft = scroll; dealt = V.g + V.round; placeFlyer();
   const rk = V.g + V.round + V.phase;
   if (V.phase === 'round' || V.phase === 'game') { if (roundShown !== rk) { roundShown = rk; ending(); } } else if (roundShown) { roundShown = ''; hideSheet(); }
 }
 
 /* ---------- Dialoge ---------- */
-const showSheet = h => { sheet.innerHTML = `<div class="box" role="dialog" aria-modal="true">${h}</div>`; sheet.hidden = false; };
-const hideSheet = () => { sheet.hidden = true; confirmLeave = false; };
+let sheetOpen = false, sheetLock = false;
+const sy = new Spring(innerHeight, y => { const b = sheet.firstElementChild; if (!b) return; const h = b.offsetHeight || 1; b.style.transform = `translate3d(0,${y}px,0)`; sheet.style.setProperty('--p', Math.max(0, Math.min(1, 1 - y / h)).toFixed(3)); });
+function showSheet(h, lock = false) {
+  const fresh = sheet.hidden; sheetLock = lock; sheetOpen = true; sheet.hidden = false; sheet.classList.remove('out');
+  sheet.innerHTML = `<div class="box glass-modal" role="dialog" aria-modal="true" tabindex="-1"><div class="grab" aria-hidden="true"></div>${h}</div>`;
+  if (fresh) sy.set(innerHeight * .9); else sy.step(sy.x); sy.to(0, { resp: .38 }); sheet.firstElementChild.focus({ preventScroll: true });
+}
+function hideSheet(vel) {
+  confirmLeave = false; if (!sheetOpen) return; sheetOpen = sheetLock = false; sheet.classList.add('out');
+  sy.to(innerHeight, { resp: .35, vel: typeof vel === 'number' ? vel : undefined, done: () => { sheet.hidden = true; sheet.innerHTML = ''; } });
+}
+sheet.addEventListener('pointerdown', e => {                                    // Dialog am oberen Rand greifen und wegziehen
+  if (!sheetOpen || e.button || !e.target.closest('.grab,h2')) return;
+  const t = tracker(e), y0 = sy.x, p0 = e.clientY; sy.stop();
+  const move = e => { t.add(e); const d = y0 + e.clientY - p0; sy.x = d < 0 || sheetLock ? rubber(d, 240) : d; sy.step(sy.x); };
+  const up = e => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!sheetOpen) return;
+    const v = e.type === 'pointerup' ? t.vel()[1] : 0;
+    if (!sheetLock && sy.x + project(v, .995) > sheet.firstElementChild.offsetHeight / 2) hideSheet(v); else sy.to(0, { damp: .85, resp: .3, vel: v });
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
 function ending() {
   const go = l => V.host ? `<button class="main" data-a="next">${l}</button>` : '<p class="soft">Der Gastgeber gibt die nächsten Karten.</p>';
-  if (V.g === 'sepp') return showSheet(`<h2>${V.w === V.me ? 'Sepp! Du hast gewonnen' : `${esc(nm(V.w))} hat gewonnen`}</h2><table>${V.seats.map((s, i) => `<tr class="w"><td>${esc(nm(i))}</td><td>${V.wins[i]} ${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</td></tr>`).join('')}</table>${go('Nächste Runde')}`);
+  if (V.g === 'sepp') return showSheet(`<h2>${V.w === V.me ? 'Sepp! Du hast gewonnen' : `${esc(nm(V.w))} hat gewonnen`}</h2><table>${V.seats.map((s, i) => `<tr class="w"><td>${esc(nm(i))}</td><td>${V.wins[i]} ${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</td></tr>`).join('')}</table>${go('Nächste Runde')}`, true);
   const u = V.me % 2, f = V.mult ? FACTOR[V.mode] : 1, r = (l, a) => a[0] || a[1] ? `<tr><td>${l}</td><td>${a[u]}</td><td>${a[1 - u]}</td></tr>` : '', sum = [0, 1].map(t => (V.rp[t] + V.weisP[t] + V.stoeckP[t]) * f);
   const t = V.phase === 'game' ? (V.winner === u ? 'Gewonnen!' : 'Die anderen gewinnen') : V.match !== undefined ? (V.match === u ? 'Match für euch!' : 'Match für die anderen') : sum[u] > sum[1 - u] ? 'Runde für euch' : sum[u] < sum[1 - u] ? 'Runde für die anderen' : 'Gleichstand';
-  showSheet(`<h2>${t}</h2><table><tr><th></th><th>Wir</th><th>Die anderen</th></tr>${r(V.match !== undefined ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}${f > 1 ? `<tr><td>Zählt ${f}-fach</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr>` : ''}<tr><td>Total</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`);
+  showSheet(`<h2>${t}</h2><table><tr><th></th><th>Wir</th><th>Die anderen</th></tr>${r(V.match !== undefined ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}${f > 1 ? `<tr><td>Zählt ${f}-fach</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr>` : ''}<tr><td>Total</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`, true);
 }
 const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 <li>Vier Spieler, zwei Teams. In der ersten Runde beginnt, wer die Rosen-7 hat.</li>
@@ -123,17 +145,69 @@ const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="lobby">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
 
 /* ---------- Eingaben ---------- */
+const canPlay = c => V.phase === 'play' && V.turn === V.me && V.legal.includes(c);
+function whyNot(c) {
+  if (V.phase !== 'play' || V.turn !== V.me) return;
+  if (V.g === 'sepp') return toast(V.pend ? 'Jetzt hilft nur eine 7' : 'Diese Karte passt nicht');
+  const l = suit(V.table[0]); toast(suit(c) === V.mode && l !== V.mode ? 'Untertrumpfen ist nicht erlaubt' : `Du musst ${SUITS[l]} angeben`);
+}
+const handBtn = c => $(`.hand [data-i="${c}"]`), needWish = c => V.g === 'sepp' && rank(c) === 5 && V.hand.length > 1;
+function pick(c) {                                                              // auswählen ohne Neuzeichnen, damit die Karte weich hochkommt
+  const w = wishFor >= 0; sel = c; wishFor = -1; if (w) return render();
+  for (const b of document.querySelectorAll('.hand button')) b.classList.toggle('sel', +b.dataset.i === c); $('.act p').innerHTML = prompt();
+}
 function playCard(c) {
   if (V.phase !== 'play' || V.turn !== V.me) return;
-  if (!V.legal.includes(c)) {
-    if (V.g === 'sepp') toast(V.pend ? 'Jetzt hilft nur eine 7' : 'Diese Karte passt nicht');
-    else { const l = suit(V.table[0]); toast(suit(c) === V.mode && l !== V.mode ? 'Untertrumpfen ist nicht erlaubt' : `Du musst ${SUITS[l]} angeben`); }
-    return;
-  }
-  if (sel !== c) { sel = c; wishFor = -1; return render(); }
-  if (V.g === 'sepp' && rank(c) === 5 && V.hand.length > 1) { wishFor = c; return render(); }
-  act({ t: 'card', c, tschau });
+  if (!canPlay(c)) return whyNot(c);
+  if (sel !== c) return pick(c);
+  if (needWish(c)) { wishFor = c; return render(); }
+  send(c);
 }
+/* Karte loslassen: sie fliegt vom aktuellen Ort mit dem aktuellen Tempo auf den Tisch */
+function send(c, s, vel = [0, 0]) {
+  if (!F) { const b = handBtn(c); if (b) F = new Flyer(c, b.getBoundingClientRect(), cardSVG(c)); }
+  if (F) { const f = F; f.mode = 'fly'; f.v = vel; f.timer = setTimeout(() => { if (F === f) { f.mode = 'back'; render(); } }, 2500); }
+  act({ t: 'card', c, s, tschau }); if (F && F.v) placeFlyer();
+}
+function dropFlyer() { if (F) { F.kill(); F = null; } }
+function placeFlyer() {
+  const f = F; if (!f || f.mode === 'drag') return; const v = f.v || []; f.v = null;
+  const opt = { damp: v[1] ? .82 : 1, resp: .38, vx: v[0], vy: v[1] }, land = q => () => { if (F === f && f.mode !== 'drag') { const e = $(q); if (e) e.style.visibility = ''; dropFlyer(); } };
+  const q = f.mode === 'fly' ? `.table .tc[data-c="${f.c}"]:not(.sweep)` : `.hand [data-i="${f.c}"]`, e = $(q);
+  if (e) {
+    const b = e.getBoundingClientRect(), w = e.offsetWidth; e.style.visibility = 'hidden';
+    f.go(b.left + b.width / 2, b.top + b.height / 2, w / f.w, f.mode === 'fly' ? parseFloat(e.style.getPropertyValue('--a')) || 0 : 0, { ...opt, done: land(q) });
+  } else if (f.mode === 'fly' && handBtn(f.c)) {                                // wartet noch auf den Gastgeber
+    handBtn(f.c).style.visibility = 'hidden'; const t = $('.table').getBoundingClientRect(); f.go(t.left + t.width / 2, t.top + t.height * .55, .9, 0, opt);
+  } else dropFlyer();
+}
+function startDrag(e, c, el) {
+  const p0 = [e.clientX, e.clientY], id = e.pointerId, t = tracker(e); let on = !!el, base = on ? [F.x.x, F.y.x] : null, from = p0; if (on) F.grab();
+  const move = e => {
+    if (e.pointerId !== id) return; t.add(e); const dx = e.clientX - p0[0], dy = e.clientY - p0[1];
+    if (!on) {
+      if (Math.hypot(dx, dy) < 10) return; const b = handBtn(c); if (!b || (F && F.mode === 'fly') || ($('.hand.long') && Math.abs(dx) > Math.abs(dy))) return stop();
+      dropFlyer(); const r = b.getBoundingClientRect(); F = new Flyer(c, r, cardSVG(c)); F.grab(); b.style.visibility = 'hidden'; on = true; base = [F.x.x, F.y.x]; from = [e.clientX, e.clientY];
+    }
+    const x = e.clientX - from[0], y = e.clientY - from[1], ok = canPlay(c);
+    F.x.x = base[0] + (ok ? x : rubber(x, 130)); F.y.x = base[1] + (ok ? y : rubber(y, 130)); F.r.x = Math.max(-9, Math.min(9, t.vel()[0] / 160)); F.x.step();
+  };
+  const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  const up = e => {
+    if (e.pointerId !== id) return; stop(); if (!on || !F) return; noClick = true; setTimeout(() => noClick = false, 60);
+    const v = e.type === 'pointerup' ? t.vel() : [0, 0], hy = $('.hand') ? $('.hand').getBoundingClientRect().top : 0, thrown = F.y.x + project(v[1]) < hy - F.h * .1;
+    if (thrown && canPlay(c) && !needWish(c)) return send(c, undefined, v);
+    if (thrown && canPlay(c)) { sel = wishFor = c; } else if (thrown) whyNot(c);
+    F.mode = 'back'; F.v = canPlay(c) ? v : [0, 0]; render();
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+document.addEventListener('pointerdown', e => {
+  noClick = false; if (e.button || !e.isPrimary || !V || !V.hand) return;
+  if (F && F.mode === 'back' && e.target.closest('.flyer')) return startDrag(e, F.c, F.el);
+  const b = e.target.closest('.hand button'); if (b) startDrag(e, +b.dataset.i);
+});
+document.addEventListener('touchstart', () => { }, { passive: true });          // iOS zeigt :active erst damit sofort
 const A = {
   solo: () => startHost(false), open: () => startHost(true), home: () => { history.replaceState(null, '', location.pathname + location.search); home(); },
   resume: () => startHost(false, store.get('host')), rejoin: () => startClient(store.get('client').code),
@@ -145,13 +219,13 @@ const A = {
   start: () => host.start(), next: () => { hideSheet(); host.next(); }, lobby: () => { hideSheet(); host.lobby(); },
   quit() { if (V && V.g !== 'lobby' && !confirmLeave) { confirmLeave = true; return menu(); } if (host) host.close(); if (client) client.close(); home(); },
   mode: d => act({ t: 'mode', m: +d.i }), shove: () => act({ t: 'shove' }),
-  card: d => playCard(+d.i), wish: d => act({ t: 'card', c: wishFor, s: +d.i, tschau }), draw: () => act({ t: 'draw' }), pass: () => act({ t: 'pass' }), tschau: () => { tschau = !tschau; render(); },
+  card: d => playCard(+d.i), wish: d => { const c = wishFor; dropFlyer(); send(c, +d.i); }, draw: () => act({ t: 'draw' }), pass: () => act({ t: 'pass' }), tschau: () => { tschau = !tschau; $('.act .tschau').setAttribute('aria-pressed', tschau); },
   tip() { tip = sel = bestCard(V, 60); render(); },
   last() { showSheet(`<h2>Letzter Stich</h2><div class="two" style="grid-template-columns:repeat(4,1fr)">${V.last.cards.map((c, k) => { const p = (V.last.lead + k) % 4; return `<div style="text-align:center;font-size:14px">${cardSVG(c)}${esc(nm(p))}${p === V.last.w ? '<br><b>Stich</b>' : ''}</div>`; }).join('')}</div><button class="main" data-a="close">Schliessen</button>`); }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset); else if (e.target === sheet && !roundShown) hideSheet(); });
+document.addEventListener('click', e => { if (noClick) { noClick = false; return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset); else if (e.target === sheet && !sheetLock) hideSheet(); });
 addEventListener('resize', () => V && render());
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') A.join(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheetLock) hideSheet(); if (e.key === 'Enter' && e.target.id === 'code') A.join(); });
 const hash = location.hash.slice(1); home(/^\d{4}$/.test(hash) ? hash : '');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
