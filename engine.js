@@ -133,7 +133,7 @@ function newSchieber(opt) { const S = { g: 'schieber', target: opt.mult ? 2500 :
 function dealSchieber(S) {
   const d = deck(); S.hands = [0, 1, 2, 3].map(i => sortHand(d.slice(i * 9, i * 9 + 9)));
   S.fore = S.fore < 0 ? S.hands.findIndex(h => h.includes(19)) : (S.fore + 1) % 4;   // Rosen-7 beginnt
-  Object.assign(S, { round: S.round + 1, phase: 'trump', shoved: false, turn: S.fore, mode: -1, table: [], lead: S.fore, played: [], won: [0, 0], rp: [0, 0], weisP: [0, 0], stoeckP: [0, 0], weis: S.hands.map(findWeis), said: null, stoeck: -1, last: null, note: '' });
+  Object.assign(S, { round: S.round + 1, phase: 'trump', shoved: false, turn: S.fore, mode: -1, table: [], lead: S.fore, played: [], won: [0, 0], rp: [0, 0], weisP: [0, 0], stoeckP: [0, 0], weis: S.hands.map(findWeis), said: null, stoeck: -1, last: null, match: undefined, note: '' });
 }
 const fac = S => S.mult ? FACTOR[S.mode] : 1;
 function addPts(S, team, p) { S.score[team] += p * fac(S); if (S.score[team] >= S.target && !S.winner && S.winner !== 0) S.winner = team; }
@@ -238,9 +238,10 @@ function botSepp(S, p) {
 }
 
 /* ---------- Sicht eines Spielers: fremde Karten bleiben geheim ---------- */
+// Fehlende Werte als -1: undefined kommt über die Verbindung als null an und würde beim Gast falsch gelesen.
 function viewOf(S, p) {
-  const V = { g: S.g, phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP };
-  if (S.g === 'schieber') Object.assign(V, { target: S.target, mult: S.mult, score: S.score, fore: S.fore, shoved: S.shoved, mode: S.mode, by: S.by, table: S.table, lead: S.lead, tw: S.tw, played: S.played, won: S.won, rp: S.rp, weisP: S.weisP, stoeckP: S.stoeckP, said: S.said, last: S.last, match: S.match, winner: S.winner, myWeis: S.weis[p].map(w => ({ n: weisName(w), pts: w.pts })), legal: S.phase === 'play' && S.turn === p ? legal(S.hands[p], S.table, S.mode) : [] });
+  const V = { g: S.g, phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP ?? -1 };
+  if (S.g === 'schieber') Object.assign(V, { target: S.target, mult: S.mult, score: S.score, fore: S.fore, shoved: S.shoved, mode: S.mode, by: S.by ?? -1, table: S.table, lead: S.lead, tw: S.tw ?? -1, played: S.played, won: S.won, rp: S.rp, weisP: S.weisP, stoeckP: S.stoeckP, said: S.said, last: S.last, match: S.match ?? -1, winner: S.winner ?? -1, myWeis: S.weis[p].map(w => ({ n: weisName(w), pts: w.pts })), legal: S.phase === 'play' && S.turn === p ? legal(S.hands[p], S.table, S.mode) : [] });
   else Object.assign(V, { top: S.pile[S.pile.length - 1], under: S.pile.slice(-4, -1), stock: S.stock.length, wish: S.wish, pend: S.pend, again: S.again, drew: S.drew, wins: S.wins, w: S.w, legal: S.phase === 'play' && S.turn === p ? legalSepp(S, S.hands[p]) : [] });
   return V;
 }

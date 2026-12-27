@@ -14,13 +14,14 @@ function home(join = '') {
   app.innerHTML = `<div class="page"><div class="fan">${[[7, -24], [17, -8], [23, 8], [32, 24]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div>
   <h1>Jassrunde</h1><p class="soft">Schieber und Tschau Sepp, allein oder zusammen im gleichen WLAN.</p>
   <label>Dein Name<input id="name" maxlength="14" autocomplete="off" value="${esc(store.get('name') || '')}"></label>
-  <div class="col end">${h && h.S ? '<button class="main" data-a="resume">Letzte Runde weiterspielen</button>' : c && !join ? '<button class="main" data-a="rejoin">Zurück an den Tisch</button>' : ''}
+  <div class="col end">${h && h.S ? '<button class="main" data-a="resume">Letzte Runde weiterspielen</button>' : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
   ${join ? '' : '<button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button>'}
   <div class="two" style="grid-template-columns:1fr auto"><input id="code" inputmode="numeric" maxlength="4" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off" value="${esc(join)}"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
   ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : '<button class="ghost" data-a="rules">Spielregeln</button>'}</div></div>`;
 }
 const myName = () => { document.activeElement?.blur?.(); const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
 function status(s, x) {
+  if (s === 'ok' && st === s && V) return;                                      // Gast: nicht vor jeder neuen Ansicht die alte nochmals zeichnen
   st = s;
   if (s === 'full') { toast(x ? 'Dieses Spiel läuft schon' : 'Der Tisch ist voll'); home(); }
   else if (s === 'bye') { toast('Der Tisch wurde geschlossen'); home(); }
@@ -34,7 +35,7 @@ function startHost(online, saved) {
   const n = myName(); store.set('client', null);
   host = Host(saved || { code: '', online, opt: { game: 'schieber', mult: false }, seats: [{ pid: PID, name: n }], S: null }, onView, status); host.push(); if (host.H.online) host.open(); awake();
 }
-function startClient(code) { const n = myName(); store.set('host', null); client = Client(code, n, onView, status); V = null; connecting(); awake(); }
+function startClient(code) { const n = myName(); st = 'wait'; client = Client(code, n, onView, status); V = null; connecting(); awake(); }
 function onView(v) {
   const was = V; V = v; const key = v.g + v.round + v.turn + v.hand?.length + v.phase;
   if (!was || key !== onView.k) { sel = wishFor = tip = -1; tschau = false; } onView.k = key;
@@ -63,8 +64,9 @@ function noteText() {
 function prompt() {
   const mine = V.turn === V.me;
   if (st !== 'ok' && V.online && !V.host) return 'Verbindung unterbrochen …';
-  if (V.phase === 'trick') return V.tw === undefined || V.table.length < 4 ? '' : V.tw === V.me ? 'Dein Stich' : `Stich für ${esc(nm(V.tw))}`;
+  if (V.phase === 'trick') return V.tw < 0 || V.table.length < 4 ? '' : V.tw === V.me ? 'Dein Stich' : `Stich für ${esc(nm(V.tw))}`;
   if (V.turn < 0) return '';
+  if (!mine && V.seats[V.turn].off && !V.seats[V.turn].bot) return `${esc(nm(V.turn))} ist getrennt, der Computer springt ein`;
   if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
   if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
   if (wishFor >= 0) return 'Welche Farbe wünschst du?';
@@ -83,26 +85,35 @@ function render() {
   let mid = '';
   if (sch) {
     const xy = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]], key = V.played.length + '/' + V.round;
-    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = xy[placeOf(s)], nw = k === V.table.length - 1 && key !== lastTable && !(F && F.c === c); return `<div data-c="${c}" class="tc ${nw ? 'new' : ''} ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
+    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = xy[placeOf(s)], nw = k === V.table.length - 1 && key !== lastTable && !(F && F.c === c); return `<div data-c="${c}" role="img" aria-label="${esc(nm(s))}: ${cardName(c)}" class="tc ${nw ? 'new' : ''} ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
     if (V.last && !V.table.length && swept !== key) { const [ex, ey] = xy[placeOf(V.last.w)]; mid += V.last.cards.map((c, k) => { const [x, y] = xy[placeOf((V.last.lead + k) % 4)]; return `<div class="tc sweep" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg;--ex:${ex * tw * 4}px;--ey:${ey * tw * 5}px">${cardSVG(c)}</div>`; }).join(''); }
     swept = key;
     if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
     if (V.said) mid += `<div class="said">${V.said.map(w => `<p><b>${esc(nm(w.p))}:</b> ${w.n}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div>`).join('')}</div>`;
   } else {
-    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" class="tc ${k === a.length - 1 && render.top !== c && !(F && F.c === c) ? 'new' : ''}" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
+    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc ${k === a.length - 1 && render.top !== c && !(F && F.c === c) ? 'new' : ''}" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
     if (wishFor >= 0) mid += `<div class="panel"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
   const btn = sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
     : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`;
   const score = sch ? `<div>Wir<b>${V.score[us]}</b></div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b>${V.score[1 - us]}</b></div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
+  const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
   const pool = {}; for (const e of app.querySelectorAll('.game svg[data-f]')) (pool[e.dataset.f] ||= []).push(e);   // gezeichnete Karten weiterverwenden: kein Flackern
   app.innerHTML = `<div class="game" style="--cw:${cw}px;--tw:${tw}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
   <div class="table">${pl}${mid}</div><div class="act"><p>${prompt()}</p>${btn}</div>
-  <div class="hand ${step === 26 && (n - 1) * step + cw > avail ? 'long' : ''} ${dealt !== V.g + V.round ? 'deal' : ''}">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-label="${cardName(c)}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k};${k ? `margin-left:${step - cw}px` : ''}">${cardSVG(c)}</button>`).join('')}</div></div>`;
+  <div class="hand ${step === 26 && (n - 1) * step + cw > avail ? 'long' : ''} ${dealt !== V.g + V.round ? 'deal' : ''}">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-label="${cardName(c)}${mine && V.phase === 'play' && !V.legal.includes(c) ? ', jetzt nicht erlaubt' : ''}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k};${k ? `margin-left:${step - cw}px` : ''}">${cardSVG(c)}</button>`).join('')}</div></div>`;
   for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
   $('.hand').scrollLeft = scroll; dealt = V.g + V.round; placeFlyer();
+  if (fe && fe.a) ($(`#app [data-a="${fe.a}"]${fe.i ? `[data-i="${fe.i}"]` : ''}`) || $('.hand button') || $('.bar button'))?.focus({ preventScroll: true });
+  speak();
   const rk = V.g + V.round + V.phase;
   if (V.phase === 'round' || V.phase === 'game') { if (roundShown !== rk) { roundShown = rk; ending(); } } else if (roundShown) { roundShown = ''; hideSheet(); }
+}
+
+/* Für VoiceOver: letzte Karte und wer dran ist, nur bei Änderungen */
+function speak() {
+  const l = V.g === 'schieber' ? V.played[V.played.length - 1] : null, card = l ? `${nm(l.p)}: ${cardName(l.c)}. ` : V.g === 'sepp' ? `Oben liegt ${cardName(V.top)}. ` : '';
+  const p = $('.act p').textContent, t = p ? card + p : '', e = $('#say'); if (e.textContent !== t) e.textContent = t;
 }
 
 /* ---------- Dialoge ---------- */
@@ -111,10 +122,11 @@ const sy = new Spring(innerHeight, y => { const b = sheet.firstElementChild; if 
 function showSheet(h, lock = false) {
   const fresh = sheet.hidden; sheetLock = lock; sheetOpen = true; sheet.hidden = false; sheet.classList.remove('out');
   sheet.innerHTML = `<div class="box glass-modal" role="dialog" aria-modal="true" tabindex="-1"><div class="grab" aria-hidden="true"></div>${h}</div>`;
+  const box = sheet.firstElementChild; box.setAttribute('aria-label', box.querySelector('h2')?.textContent || 'Dialog'); app.inert = true;
   if (fresh) sy.set(innerHeight * .9); else sy.step(sy.x); sy.to(0, { resp: .38 }); sheet.firstElementChild.focus({ preventScroll: true });
 }
 function hideSheet(vel) {
-  confirmLeave = false; if (!sheetOpen) return; sheetOpen = sheetLock = false; sheet.classList.add('out');
+  confirmLeave = false; if (!sheetOpen) return; const back = sheet.contains(document.activeElement); app.inert = false; if (back) ($('.bar button') || app.querySelector('button'))?.focus({ preventScroll: true }); sheetOpen = sheetLock = false; sheet.classList.add('out');
   sy.to(innerHeight, { resp: .35, vel: typeof vel === 'number' ? vel : undefined, done: () => { sheet.hidden = true; sheet.innerHTML = ''; } });
 }
 sheet.addEventListener('pointerdown', e => {                                    // Dialog am oberen Rand greifen und wegziehen
@@ -132,8 +144,8 @@ function ending() {
   const go = l => V.host ? `<button class="main" data-a="next">${l}</button>` : '<p class="soft">Der Gastgeber gibt die nächsten Karten.</p>';
   if (V.g === 'sepp') return showSheet(`<h2>${V.w === V.me ? 'Sepp! Du hast gewonnen' : `${esc(nm(V.w))} hat gewonnen`}</h2><table>${V.seats.map((s, i) => `<tr class="w"><td>${esc(nm(i))}</td><td>${V.wins[i]} ${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</td></tr>`).join('')}</table>${go('Nächste Runde')}`, true);
   const u = V.me % 2, f = V.mult ? FACTOR[V.mode] : 1, r = (l, a) => a[0] || a[1] ? `<tr><td>${l}</td><td>${a[u]}</td><td>${a[1 - u]}</td></tr>` : '', sum = [0, 1].map(t => (V.rp[t] + V.weisP[t] + V.stoeckP[t]) * f);
-  const t = V.phase === 'game' ? (V.winner === u ? 'Gewonnen!' : 'Die anderen gewinnen') : V.match !== undefined ? (V.match === u ? 'Match für euch!' : 'Match für die anderen') : sum[u] > sum[1 - u] ? 'Runde für euch' : sum[u] < sum[1 - u] ? 'Runde für die anderen' : 'Gleichstand';
-  showSheet(`<h2>${t}</h2><table><tr><th></th><th>Wir</th><th>Die anderen</th></tr>${r(V.match !== undefined ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}${f > 1 ? `<tr><td>Zählt ${f}-fach</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr>` : ''}<tr><td>Total</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`, true);
+  const t = V.phase === 'game' ? (V.winner === u ? 'Gewonnen!' : 'Die anderen gewinnen') : V.match >= 0 ? (V.match === u ? 'Match für euch!' : 'Match für die anderen') : sum[u] > sum[1 - u] ? 'Runde für euch' : sum[u] < sum[1 - u] ? 'Runde für die anderen' : 'Gleichstand';
+  showSheet(`<h2>${t}</h2><table><tr><th></th><th>Wir</th><th>Die anderen</th></tr>${r(V.match >= 0 ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}${f > 1 ? `<tr><td>Zählt ${f}-fach</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr>` : ''}<tr><td>Total</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`, true);
 }
 const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 <li>Vier Spieler, zwei Teams. In der ersten Runde beginnt, wer die Rosen-7 hat.</li>
@@ -211,8 +223,13 @@ document.addEventListener('pointerdown', e => {
   const b = e.target.closest('.hand button'); if (b) startDrag(e, +b.dataset.i);
 });
 document.addEventListener('touchstart', () => { }, { passive: true });          // iOS zeigt :active erst damit sofort
+let armed = '';
+function fresh(k) {                                                             // gespeicherte Runde nicht aus Versehen überschreiben
+  if (!store.get('host')?.S || armed === k) { armed = ''; return true; }
+  armed = k; setTimeout(() => armed = '', 4000); toast('Ersetzt deine gespeicherte Runde. Zum Bestätigen nochmals tippen.'); return false;
+}
 const A = {
-  solo: () => startHost(false), open: () => startHost(true), home: () => { history.replaceState(null, '', location.pathname + location.search); home(); },
+  solo: () => fresh('solo') && startHost(false), open: () => fresh('open') && startHost(true), home: () => { history.replaceState(null, '', location.pathname + location.search); home(); },
   resume: () => startHost(false, store.get('host')), rejoin: () => startClient(store.get('client').code),
   join() { const c = $('#code').value.replace(/\D/g, ''); if (c.length !== 4) return toast('Die Tischnummer hat vier Ziffern'); history.replaceState(null, '', location.pathname + location.search); startClient(c); },
   rules: () => showSheet(RULES), close: hideSheet, menu,
