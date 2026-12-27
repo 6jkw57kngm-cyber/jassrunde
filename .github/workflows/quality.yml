@@ -1,0 +1,20 @@
+name: Jassrunde quality checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          for file in engine.js cards.js net.js motion.js ui.js sw.js; do node --check "$file"; done
+      - name: Run game and regression tests
+        run: node test.js

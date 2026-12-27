@@ -6,7 +6,7 @@ const path = require('node:path');
 const src = ['engine.js', 'net.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 
 function setup() {
-  const peers = [], timers = new Map(), storage = new Map(), statuses = [];
+  const peers = [], timers = new Map(), storage = new Map(), statuses = []; let lastView;
   let seq = 0;
   class Connection {
     constructor() { this.handlers = {}; this.sent = []; this.open = true; }
@@ -30,36 +30,41 @@ function setup() {
     setTimeout: (fn, ms) => { const id = ++seq; timers.set(id, { fn, ms }); return id; },
     clearTimeout: id => timers.delete(id)
   });
-  const E = vm.runInContext(src + '\n;({Host, PID, actSepp, viewOf, canAnnounceTschau})', ctx);
+  const E = vm.runInContext(src + '\n;({Host, PID, actSepp, viewOf, canAnnounceTschau, validView})', ctx);
   const host = E.Host({ code: '1234', online: true, opt: { game: 'schieber', mult: false },
-    seats: [{ pid: E.PID, name: 'Gastgeber' }], S: null }, () => {}, s => statuses.push(s));
+    seats: [{ pid: E.PID, name: 'Gastgeber' }], S: null }, v => { lastView = v; }, s => statuses.push(s));
   host.push(); host.open();
   const retry = () => {
     const next = [...timers].find(([, t]) => t.ms === 2500);
     assert.ok(next, 'Eine Wiederholung wurde erwartet');
     timers.delete(next[0]); next[1].fn();
   };
-  return { E, host, peers, timers, statuses, Connection, retry };
+  return { E, host, peers, timers, statuses, Connection, retry, requests: () => lastView.requests };
 }
 
 const guestA = 'a'.repeat(24), guestB = 'b'.repeat(24), guestC = 'c'.repeat(24);
-const join = (conn, pid) => conn.emit('data', { t: 'join', pid, name: pid[0] });
+const tokenFor = pid => pid[0].repeat(32);
+const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 2, pid, token, name: pid[0] });
 const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schieber');
 
 {
-  const { host, peers, Connection } = setup();
+  const { E, host, peers, Connection, requests } = setup();
   const peer = peers.at(-1); peer.emit('open');
   const a = new Connection(); peer.emit('connection', a);
   join(a, 'invalid'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
-  join(a, guestA); join(a, guestB);
+  join(a, guestA); assert.equal(a.sent.at(-1).t, 'pending'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
+  host.approve(requests()[0].id); join(a, guestB);
   assert.equal(host.H.seats.filter(s => !s.bot).length, 2, 'Eine Verbindung darf nicht zwei Plätze belegen');
-  const b = new Connection(); peer.emit('connection', b); join(b, guestB);
+  const b = new Connection(); peer.emit('connection', b); join(b, guestB); assert.equal(b.sent.at(-1).t, 'pending');
+  host.start(); assert.equal(host.H.S, null, 'Start mit offener Anfrage gesperrt'); host.approve(requests()[0].id);
   assert.equal(host.H.seats.filter(s => !s.bot).length, 3, 'Ein weiterer echter Gast muss beitreten können');
   host.start();
   assert.equal(views(a).length, 1);
   assert.equal(views(b).length, 1);
   assert.equal(views(a)[0].v.hand.length, 9);
   assert.equal(views(b)[0].v.hand.length, 9);
+  assert.ok(E.validView(views(b)[0].v, '1234'), 'Gültige Gastansicht');
+  assert.ok(!JSON.stringify(views(b)[0].v).includes(tokenFor(guestA)), 'Keine geheimen Sitz-Tokens in Gastansicht');
   assert.notEqual(views(a)[0].v.me, views(b)[0].v.me);
   assert.equal(new Set([...views(a)[0].v.hand, ...views(b)[0].v.hand]).size, 18);
   join(a, guestB);
@@ -68,12 +73,13 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   assert.equal(b.open, true, 'Ein zweiter Join darf den anderen Gast nicht trennen');
   const rejected = new Connection(); peer.emit('connection', rejected); join(rejected, guestC);
   assert.equal(rejected.sent.at(-1).t, 'full', 'Neue Gäste nach Spielbeginn bleiben gesperrt');
+  const forged = new Connection(); peer.emit('connection', forged); join(forged, guestA, 'f'.repeat(32)); assert.equal(forged.sent.at(-1).t, 'denied', 'Falsches Sitz-Token'); assert.equal(a.open, true);
   const reconnect = new Connection(); peer.emit('connection', reconnect); join(reconnect, guestA);
   assert.equal(a.open, false, 'Wiederverbinden ersetzt die alte Verbindung');
   assert.equal(views(reconnect)[0].v.me, views(a)[0].v.me);
   assert.deepEqual(views(reconnect)[0].v.hand, views(a)[0].v.hand);
   const before = a.sent.length; a.emit('data', { t: 'ping' }); assert.equal(a.sent.length, before);
-  console.log('Regression OK: Spieleridentität, getrennte Karten und Wiederverbinden');
+  console.log('Regression OK: Freigabe, Sitz-Token, Spieleridentität, getrennte Karten und Wiederverbinden');
 }
 
 {
@@ -115,9 +121,9 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
 }
 
 {
-  const { host, peers, Connection, timers, statuses, retry } = setup();
+  const { host, peers, Connection, timers, statuses, retry, requests } = setup();
   const first = peers.at(-1); first.emit('open');
-  const guest = new Connection(); first.emit('connection', guest); join(guest, guestA);
+  const guest = new Connection(); first.emit('connection', guest); join(guest, guestA); host.approve(requests()[0].id);
   for (let i = 0; i < 4; i++) {
     peers.at(-1).emit('error', { type: 'unavailable-id' }); retry();
     assert.equal(host.H.code, '1234', 'Bei bestehenden Gästen bleibt die Nummer für Wiederverbindungen erhalten');
@@ -126,4 +132,19 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   assert.equal(statuses.at(-1), 'code-conflict');
   assert.ok(![...timers.values()].some(t => t.ms === 2500));
   console.log('Regression OK: Kollision mit bestehenden Gästen endet kontrolliert');
+}
+
+{
+  const { host, peers, Connection, requests } = setup();
+  const p = peers.at(-1); p.emit('open');
+  const old = new Connection(); p.emit('connection', old);
+  old.emit('data', { t: 'join', pid: guestA, name: 'Alt' });
+  assert.equal(old.sent.at(-1).t, 'update');
+  const a = new Connection(); p.emit('connection', a); join(a, guestA);
+  assert.equal(requests().length, 1);
+  host.deny(requests()[0].id);
+  assert.equal(a.sent.at(-1).t, 'denied');
+  assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
+  assert.equal(requests().length, 0);
+  console.log('Regression OK: alte Protokolle und abgelehnte Gäste');
 }

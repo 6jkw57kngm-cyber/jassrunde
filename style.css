@@ -114,3 +114,21 @@ input,label input{font-size:17px}
 .soft,.pl em,.stock small,.team,.ghost,.seat button,.modes small,.score div{color:#e6f2ee}.act p,.panel strong,.soft,.pl em,.team{text-shadow:0 1px 2px rgb(0 0 0/.35)}.box .soft{text-shadow:none}
 /* Querformat: Name des Gegenübers neben statt auf der Karte */
 @media(max-height:480px) and (orientation:landscape){.p2{left:calc(50% + var(--tw)*1.300);top:6px;transform:none}}
+
+/* Qualität: klar umgrenzte Trefferflächen statt sich überdeckender Buttons.
+   Die Grafik darf über den 44px-Slot hinausragen, nimmt aber keine Klicks an. */
+.hand{scrollbar-width:thin;scrollbar-color:rgb(255 248 230/.4) transparent}
+.hand button{width:var(--step);height:calc(var(--cw) * 1.56);position:relative;overflow:visible;flex:0 0 var(--step);text-align:left}
+.hand button:last-child{width:var(--cw);flex-basis:var(--cw)}
+.hand button > svg[data-f]{display:block;width:var(--cw);max-width:none;height:calc(var(--cw) * 1.56);pointer-events:none}
+.hand button:focus-visible{outline:3px solid var(--gold);outline-offset:-2px}
+.hand.long{padding-bottom:12px;scrollbar-width:thin;scrollbar-color:rgb(255 248 230/.55) transparent;overscroll-behavior-x:contain}
+.act{flex-wrap:wrap}.act p{min-width:min(105px,100%)}.act button[data-a="play-selected"]{color:var(--dark);background:var(--gold);text-shadow:none}
+.request-panel{display:grid;gap:10px;padding:12px;background:#0a3632;border:1px solid var(--line);border-radius:16px}
+.request-panel h3{font-size:16px;margin:0}
+.join-request{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0}
+.join-request span{flex:1;min-width:80px;font-weight:700;overflow-wrap:anywhere}
+.join-request button{min-height:44px;padding:0 11px;border-radius:12px;background:#24665c;border:1px solid var(--line)}
+.join-request button.ghost{background:none}
+.code{font-size:clamp(36px,12vw,60px);letter-spacing:.08em;overflow-wrap:anywhere}
+@media(max-width:360px){.act{gap:5px}.act button{padding:0 9px}.join-request span{flex-basis:100%}}

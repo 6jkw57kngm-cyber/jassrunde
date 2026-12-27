@@ -1,6 +1,10 @@
+// Fester Zufallsgenerator für reproduzierbare CI-Läufe; weitere Seeds via JASS_TEST_SEED.
+let seed = Number(process.env.JASS_TEST_SEED || 20261227) >>> 0;
+Math.random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
 const fs=require('fs');const E=new Function(fs.readFileSync(__dirname+'/engine.js','utf8')+';return {legal,winnerIdx,points,findWeis,newSchieber,dealSchieber,actSchieber,stepSchieber,botSchieber,newSepp,dealSepp,actSepp,botSepp,legalSepp,viewOf,policy,weisName,cardName}')();
 require('./test-regressions.js');
 require('./test-cards.js');
+require('./test-quality.js');
 require('./test-view.js');
 const A=require('assert');const c=(s,r)=>s*9+r;
 // Regeln
