@@ -1,0 +1,157 @@
+{
+const $ = q => document.querySelector(q), app = $('#app'), sheet = $('#sheet');
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, lastTable = '', roundShown = '', confirmLeave = false, lock = null, tt = 0;
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2600); };
+const act = a => host ? host.act(a) : client && client.act(a);
+const nm = i => i === V.me ? 'Du' : V.seats[i].name;
+const awake = async () => { try { if (V && V.g !== 'lobby' && !document.hidden) lock = await navigator.wakeLock.request('screen'); } catch { } };
+document.addEventListener('visibilitychange', awake);
+
+/* ---------- Start ---------- */
+function home(join = '') {
+  host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
+  app.innerHTML = `<div class="page"><div class="fan">${[[7, -24], [17, -8], [23, 8], [32, 24]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div>
+  <h1>Jassrunde</h1><p class="soft">Schieber und Tschau Sepp, allein oder zusammen im gleichen WLAN.</p>
+  <label>Dein Name<input id="name" maxlength="14" autocomplete="off" value="${esc(store.get('name') || '')}"></label>
+  <div class="col end">${h && h.S ? '<button class="main" data-a="resume">Letzte Runde weiterspielen</button>' : c && !join ? '<button class="main" data-a="rejoin">Zurück an den Tisch</button>' : ''}
+  ${join ? '' : '<button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button>'}
+  <div class="two" style="grid-template-columns:1fr auto"><input id="code" inputmode="numeric" maxlength="4" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off" value="${esc(join)}"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
+  ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : '<button class="ghost" data-a="rules">Spielregeln</button>'}</div></div>`;
+}
+const myName = () => { const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
+function status(s, x) {
+  st = s;
+  if (s === 'full') { toast(x ? 'Dieses Spiel läuft schon' : 'Der Tisch ist voll'); home(); }
+  else if (s === 'bye') { toast('Der Tisch wurde geschlossen'); home(); }
+  else if (s === 'none' && !V) toast('Kein Tisch mit dieser Nummer gefunden, ich suche weiter');
+  else if (V) render(); 
+  else if (client) connecting();
+}
+const connecting = () => app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>Verbinde mit Tisch</p><div class="code">${esc(client ? store.get('client')?.code || '' : '')}</div><p class="soft">Beide Geräte brauchen Internet für den Verbindungsaufbau.</p><button data-a="quit">Abbrechen</button></div></div>`;
+function startHost(online, saved) {
+  const n = myName(); store.set('client', null);
+  host = Host(saved || { code: '', online, opt: { game: 'schieber', mult: false }, seats: [{ pid: PID, name: n }], S: null }, onView, status); host.push(); if (host.H.online) host.open(); awake();
+}
+function startClient(code) { const n = myName(); store.set('host', null); client = Client(code, n, onView, status); V = null; connecting(); awake(); }
+function onView(v) {
+  const was = V; V = v; const key = v.g + v.round + v.turn + v.hand?.length + v.phase;
+  if (!was || key !== onView.k) { sel = wishFor = tip = -1; tschau = false; } onView.k = key;
+  if (was && was.g === 'lobby' && v.g !== 'lobby') { hideSheet(); roundShown = ''; awake(); }
+  render();
+}
+
+/* ---------- Lobby ---------- */
+const seg = (k, v, list) => `<div class="seg">${list.map(([x, l, s]) => `<button data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${String(v) === String(x)}" ${V.host ? '' : 'disabled'}>${l}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
+function lobby() {
+  const sch = V.opt.game === 'schieber', row = i => { const s = V.seats[i]; return `<div class="seat ${swapSel === i ? 'sel' : ''}"><span>${esc(s.name)}${i === V.seat ? ' (du)' : s.bot ? ' <small class="soft">Computer</small>' : ''}${s.off ? ' <small class="soft">getrennt</small>' : ''}</span>${V.host && sch ? `<button data-a="swap" data-i="${i}">${swapSel === i ? 'Gewählt' : 'Tauschen'}</button>` : ''}${V.host && i !== V.seat && !(sch && s.bot) ? `<button data-a="kick" data-i="${i}" aria-label="${esc(s.name)} entfernen">Weg</button>` : ''}</div>`; };
+  app.innerHTML = `<div class="page">${V.online ? `<div class="slate card col" style="text-align:center"><p class="soft">Tischnummer</p><div class="code">${esc(V.code || '····')}</div><p class="soft">${st === 'ok' ? 'Der Tisch ist offen. Auf dem anderen Gerät diese Nummer eingeben.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : 'Verbinde …'}</p>${V.host ? '<button data-a="share">Einladung teilen</button>' : ''}</div>` : '<h1>Dein Tisch</h1>'}
+  ${seg('game', V.opt.game, [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp']])}
+  ${sch ? seg('mult', V.opt.mult, [[false, 'Alles einfach', 'bis 1000 Punkte'], [true, 'Mit Faktoren', 'bis 2500 Punkte']]) : ''}
+  <div class="col">${sch ? `<p class="team">Team 1</p>${row(0)}${row(2)}<p class="team">Team 2</p>${row(1)}${row(3)}` : V.seats.map((_, i) => row(i)).join('')}
+  ${!sch && V.host && V.seats.length < 4 ? '<button data-a="bot">Computer dazunehmen</button>' : ''}</div>
+  <div class="col end">${V.host ? '<button class="main" data-a="start">Karten geben</button>' : '<p class="soft">Der Gastgeber startet das Spiel.</p>'}<button class="ghost" data-a="quit">Tisch verlassen</button></div></div>`;
+}
+
+/* ---------- Spieltisch ---------- */
+const placeOf = i => { const n = V.seats.length, d = (i - V.me + n) % n; return n === 2 ? d * 2 : n === 3 ? [0, 1, 3][d] : d; };
+function noteText() {
+  const n = V.note; if (!n) return '';
+  return n === 'stoeck' ? 'Stöck!' : n === 'tschau' ? 'Tschau!' : n === 'sepp' ? 'Sepp!' : n === 'vergessen' ? 'Tschau vergessen, +2' : n === 'passt' ? 'Weiter' : n.startsWith('zieht') ? `zieht ${n.slice(5)}` : '';
+}
+function prompt() {
+  const mine = V.turn === V.me;
+  if (st !== 'ok' && V.online && !V.host) return 'Verbindung unterbrochen …';
+  if (V.phase === 'trick') return V.tw === undefined || V.table.length < 4 ? '' : V.tw === V.me ? 'Dein Stich' : `Stich für ${esc(nm(V.tw))}`;
+  if (V.turn < 0) return '';
+  if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
+  if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
+  if (wishFor >= 0) return 'Welche Farbe wünschst du?';
+  if (sel >= 0) return 'Nochmals tippen zum Spielen';
+  if (V.g === 'sepp') return V.pend ? (V.legal.length ? `7 legen oder ${V.pend} ziehen` : `Du musst ${V.pend} ziehen`) : V.again ? 'Ass: Du legst nochmals' : V.legal.length ? 'Du bist dran' : 'Keine passende Karte';
+  return V.table.length ? 'Du bist dran' : 'Du spielst aus';
+}
+function render() {
+  if (!V) return; if (V.g === 'lobby') { hideSheet(); return lobby(); }
+  const H = app.clientHeight, W = Math.min(innerWidth, 760), n = V.hand.length, cw = Math.max(46, Math.min(W * .245, H * .165, 118)), tw = Math.max(44, Math.min(W * .215, H * .125, 150));
+  const avail = W - 20, step = n > 1 ? Math.max(26, Math.min(cw + 6, (avail - cw) / (n - 1))) : cw, sch = V.g === 'schieber', mine = V.turn === V.me, us = V.me % 2;
+  const nt = noteText(), scroll = $('.hand')?.scrollLeft || 0;
+  const pl = V.seats.map((s, i) => { const p = placeOf(i), note = nt && V.noteP === i ? `<div class="bubble">${nt}</div>` : ''; if (!p) return note ? `<div class="pl p0">${note}</div>` : '';
+    return `<div class="pl p${p} ${V.turn === i ? 'on' : ''} ${s.off ? 'off' : ''}"><span>${esc(s.name)}</span>${sch ? (V.mode < 0 && V.fore === i ? '<em>Vorhand</em>' : '') : `<div class="backs">${backSVG.repeat(Math.min(V.counts[i], 7))}</div><em>${V.counts[i]} ${V.counts[i] === 1 ? 'Karte' : 'Karten'}</em>`}${note}</div>`; }).join('');
+  let mid = '';
+  if (sch) {
+    const xy = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]], key = V.played.length + '/' + V.round;
+    mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = xy[placeOf(s)], nw = k === V.table.length - 1 && key !== lastTable; return `<div class="tc ${nw ? 'new' : ''} ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
+    if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
+    if (V.said) mid += `<div class="said">${V.said.map(w => `<p><b>${esc(nm(w.p))}:</b> ${w.n}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div>`).join('')}</div>`;
+  } else {
+    const key = V.round + '/' + V.top + '/' + V.counts;
+    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div class="tc ${k === a.length - 1 && render.top !== c ? 'new' : ''}" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
+    if (wishFor >= 0) mid += `<div class="panel"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
+  }
+  const btn = sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
+    : `${mine && V.hand.length === 2 && V.legal.length && !V.pend ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`;
+  const score = sch ? `<div>Wir<b>${V.score[us]}</b></div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b>${V.score[1 - us]}</b></div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
+  app.innerHTML = `<div class="game" style="--cw:${cw}px;--tw:${tw}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
+  <div class="table">${pl}${mid}</div><div class="act"><p>${prompt()}</p>${btn}</div>
+  <div class="hand">${V.hand.map((c, k) => `<button data-a="card" data-i="${c}" aria-label="${cardName(c)}" class="${mine && V.phase === 'play' && !V.legal.includes(c) ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="${k ? `margin-left:${step - cw}px` : ''}">${cardSVG(c)}</button>`).join('')}</div></div>`;
+  $('.hand').scrollLeft = scroll;
+  const rk = V.g + V.round + V.phase;
+  if (V.phase === 'round' || V.phase === 'game') { if (roundShown !== rk) { roundShown = rk; ending(); } } else if (roundShown) { roundShown = ''; hideSheet(); }
+}
+
+/* ---------- Dialoge ---------- */
+const showSheet = h => { sheet.innerHTML = `<div class="box" role="dialog" aria-modal="true">${h}</div>`; sheet.hidden = false; };
+const hideSheet = () => { sheet.hidden = true; confirmLeave = false; };
+function ending() {
+  const go = l => V.host ? `<button class="main" data-a="next">${l}</button>` : '<p class="soft">Der Gastgeber gibt die nächsten Karten.</p>';
+  if (V.g === 'sepp') return showSheet(`<h2>${V.w === V.me ? 'Sepp! Du hast gewonnen' : `${esc(nm(V.w))} hat gewonnen`}</h2><table>${V.seats.map((s, i) => `<tr class="w"><td>${esc(nm(i))}</td><td>${V.wins[i]} ${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</td></tr>`).join('')}</table>${go('Nächste Runde')}`);
+  const u = V.me % 2, f = V.mult ? FACTOR[V.mode] : 1, r = (l, a) => a[0] || a[1] ? `<tr><td>${l}</td><td>${a[u]}</td><td>${a[1 - u]}</td></tr>` : '', sum = [0, 1].map(t => (V.rp[t] + V.weisP[t] + V.stoeckP[t]) * f);
+  const t = V.phase === 'game' ? (V.winner === u ? 'Gewonnen!' : 'Die anderen gewinnen') : V.match !== undefined ? (V.match === u ? 'Match für euch!' : 'Match für die anderen') : sum[u] > sum[1 - u] ? 'Runde für euch' : sum[u] < sum[1 - u] ? 'Runde für die anderen' : 'Gleichstand';
+  showSheet(`<h2>${t}</h2><table><tr><th></th><th>Wir</th><th>Die anderen</th></tr>${r(V.match !== undefined ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}${f > 1 ? `<tr><td>Zählt ${f}-fach</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr>` : ''}<tr><td>Total</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`);
+}
+const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
+<li>Vier Spieler, zwei Teams. In der ersten Runde beginnt, wer die Rosen-7 hat.</li>
+<li>Vorhand bestimmt Trumpf, Obenabe oder Undenufe, oder schiebt zum Partner. Ausspielen tut immer die Vorhand.</li>
+<li>Farbe angeben oder trumpfen. Untertrumpfen ist verboten, ausser du hast nur noch Trumpf. Den Trumpf-Under musst du nie angeben.</li>
+<li>Trumpf: Under 20, Neun 14. Sonst: Ass 11, Banner 10, König 4, Ober 3, Under 2. Bei Obenabe und Undenufe zählen Achter 8. Letzter Stich 5, Match 100.</li>
+<li>Weis: Dreiblatt 20, Vierblatt 50, Fünfblatt 100, danach je 50 mehr. Vier gleiche 100, vier Neuner 150, vier Under 200. Nur das Team mit dem besten Weis schreibt. Das Spiel weist automatisch, auch Stöck (20).</li>
+<li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
+<h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
+<li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
+<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><button class="main" data-a="close">Schliessen</button>`;
+const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="lobby">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
+
+/* ---------- Eingaben ---------- */
+function playCard(c) {
+  if (V.phase !== 'play' || V.turn !== V.me) return;
+  if (!V.legal.includes(c)) {
+    if (V.g === 'sepp') toast(V.pend ? 'Jetzt hilft nur eine 7' : 'Diese Karte passt nicht');
+    else { const l = suit(V.table[0]); toast(suit(c) === V.mode && l !== V.mode ? 'Untertrumpfen ist nicht erlaubt' : `Du musst ${SUITS[l]} angeben`); }
+    return;
+  }
+  if (sel !== c) { sel = c; wishFor = -1; return render(); }
+  if (V.g === 'sepp' && rank(c) === 5 && V.hand.length > 1) { wishFor = c; return render(); }
+  act({ t: 'card', c, tschau });
+}
+const A = {
+  solo: () => startHost(false), open: () => startHost(true), home: () => { history.replaceState(null, '', location.pathname + location.search); home(); },
+  resume: () => startHost(false, store.get('host')), rejoin: () => startClient(store.get('client').code),
+  join() { const c = $('#code').value.replace(/\D/g, ''); if (c.length !== 4) return toast('Die Tischnummer hat vier Ziffern'); history.replaceState(null, '', location.pathname + location.search); startClient(c); },
+  rules: () => showSheet(RULES), close: hideSheet, menu,
+  opt: d => { swapSel = -1; host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
+  swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
+  async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Jasstisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Jassrunde', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },
+  start: () => host.start(), next: () => { hideSheet(); host.next(); }, lobby: () => { hideSheet(); host.lobby(); },
+  quit() { if (V && V.g !== 'lobby' && !confirmLeave) { confirmLeave = true; return menu(); } if (host) host.close(); if (client) client.close(); home(); },
+  mode: d => act({ t: 'mode', m: +d.i }), shove: () => act({ t: 'shove' }),
+  card: d => playCard(+d.i), wish: d => act({ t: 'card', c: wishFor, s: +d.i, tschau }), draw: () => act({ t: 'draw' }), pass: () => act({ t: 'pass' }), tschau: () => { tschau = !tschau; render(); },
+  tip() { tip = sel = bestCard(V, 60); render(); },
+  last() { showSheet(`<h2>Letzter Stich</h2><div class="two" style="grid-template-columns:repeat(4,1fr)">${V.last.cards.map((c, k) => { const p = (V.last.lead + k) % 4; return `<div style="text-align:center;font-size:14px">${cardSVG(c)}${esc(nm(p))}${p === V.last.w ? '<br><b>Stich</b>' : ''}</div>`; }).join('')}</div><button class="main" data-a="close">Schliessen</button>`); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset); else if (e.target === sheet && !roundShown) hideSheet(); });
+addEventListener('resize', () => V && render());
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') A.join(); });
+const hash = location.hash.slice(1); home(/^\d{4}$/.test(hash) ? hash : '');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+}
