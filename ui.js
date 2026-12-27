@@ -19,7 +19,7 @@ function home(join = '') {
   <div class="two" style="grid-template-columns:1fr auto"><input id="code" inputmode="numeric" maxlength="4" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off" value="${esc(join)}"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
   ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : '<button class="ghost" data-a="rules">Spielregeln</button>'}</div></div>`;
 }
-const myName = () => { const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
+const myName = () => { document.activeElement?.blur?.(); const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
 function status(s, x) {
   st = s;
   if (s === 'full') { toast(x ? 'Dieses Spiel läuft schon' : 'Der Tisch ist voll'); home(); }
@@ -228,6 +228,15 @@ const A = {
 document.addEventListener('click', e => { if (noClick) { noClick = false; return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset); else if (e.target === sheet && !sheetLock) hideSheet(); });
 addEventListener('resize', () => V && render());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheetLock) hideSheet(); if (e.key === 'Enter' && e.target.id === 'code') A.join(); });
+/* iPhone: Seite nach der Tastatur wieder ganz nach oben holen; meldet iOS keinen Rand, den Platz für die Kamera selbst freihalten */
+const settle = () => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; } };
+function safeTop() {
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)'; document.body.append(p); const h = p.offsetHeight; p.remove();
+  const app = navigator.standalone === true, notch = /iPhone/.test(navigator.userAgent) && Math.max(screen.width, screen.height) >= 812 && innerHeight > innerWidth;
+  document.documentElement.style.setProperty('--top', app && notch && h < 20 ? '59px' : 'env(safe-area-inset-top, 0px)');
+}
+safeTop(); addEventListener('resize', () => { safeTop(); settle(); }); addEventListener('pageshow', () => setTimeout(safeTop, 300));
+document.addEventListener('focusout', () => setTimeout(settle, 60)); if (window.visualViewport) visualViewport.addEventListener('resize', settle);
 const hash = location.hash.slice(1); home(/^\d{4}$/.test(hash) ? hash : '');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
