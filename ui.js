@@ -24,6 +24,7 @@ function status(s, x) {
   st = s;
   if (s === 'full') { toast(x ? 'Dieses Spiel läuft schon' : 'Der Tisch ist voll'); home(); }
   else if (s === 'bye') { toast('Der Tisch wurde geschlossen'); home(); }
+  else if (s === 'code-conflict') { toast('Tischnummer belegt. Bitte den Tisch neu eröffnen.'); if (V) render(); }
   else if (s === 'none' && !V) toast('Kein Tisch mit dieser Nummer gefunden, ich suche weiter');
   else if (V) render(); 
   else if (client) connecting();
@@ -45,7 +46,7 @@ function onView(v) {
 const seg = (k, v, list) => `<div class="seg">${list.map(([x, l, s]) => `<button data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${String(v) === String(x)}" ${V.host ? '' : 'disabled'}>${l}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
 function lobby() {
   const sch = V.opt.game === 'schieber', row = i => { const s = V.seats[i]; return `<div class="seat ${swapSel === i ? 'sel' : ''}"><span>${esc(s.name)}${i === V.seat ? ' (du)' : s.bot ? ' <small class="soft">Computer</small>' : ''}${s.off ? ' <small class="soft">getrennt</small>' : ''}</span>${V.host && sch ? `<button data-a="swap" data-i="${i}">${swapSel === i ? 'Gewählt' : 'Tauschen'}</button>` : ''}${V.host && i !== V.seat && !(sch && s.bot) ? `<button data-a="kick" data-i="${i}" aria-label="${esc(s.name)} entfernen">Weg</button>` : ''}</div>`; };
-  app.innerHTML = `<div class="page">${V.online ? `<div class="slate card col" style="text-align:center"><p class="soft">Tischnummer</p><div class="code">${esc(V.code || '····')}</div><p class="soft">${st === 'ok' ? 'Der Tisch ist offen. Auf dem anderen Gerät diese Nummer eingeben.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : 'Verbinde …'}</p>${V.host ? '<button data-a="share">Einladung teilen</button>' : ''}</div>` : '<h1>Dein Tisch</h1>'}
+  app.innerHTML = `<div class="page">${V.online ? `<div class="slate card col" style="text-align:center"><p class="soft">Tischnummer</p><div class="code">${esc(V.code || '····')}</div><p class="soft">${st === 'ok' ? 'Der Tisch ist offen. Auf dem anderen Gerät diese Nummer eingeben.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : st === 'code-conflict' ? 'Tischnummer belegt. Bitte den Tisch verlassen und neu eröffnen.' : 'Verbinde …'}</p>${V.host ? '<button data-a="share">Einladung teilen</button>' : ''}</div>` : '<h1>Dein Tisch</h1>'}
   ${seg('game', V.opt.game, [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp']])}
   ${sch ? seg('mult', V.opt.mult, [[false, 'Alles einfach', 'bis 1000 Punkte'], [true, 'Mit Faktoren', 'bis 2500 Punkte']]) : ''}
   <div class="col">${sch ? `<p class="team">Team 1</p>${row(0)}${row(2)}<p class="team">Team 2</p>${row(1)}${row(3)}` : V.seats.map((_, i) => row(i)).join('')}
@@ -92,7 +93,7 @@ function render() {
     if (wishFor >= 0) mid += `<div class="panel"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
   const btn = sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
-    : `${mine && V.hand.length === 2 && V.legal.length && !V.pend ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`;
+    : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`;
   const score = sch ? `<div>Wir<b>${V.score[us]}</b></div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b>${V.score[1 - us]}</b></div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
   const pool = {}; for (const e of app.querySelectorAll('.game svg[data-f]')) (pool[e.dataset.f] ||= []).push(e);   // gezeichnete Karten weiterverwenden: kein Flackern
   app.innerHTML = `<div class="game" style="--cw:${cw}px;--tw:${tw}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>

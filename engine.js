@@ -190,6 +190,8 @@ function dealSepp(S) {
   S.pile = d.splice(i, 1); S.stock = d; S.start = (S.start + 1) % S.n;
   Object.assign(S, { round: S.round + 1, phase: 'play', turn: S.start, wish: -1, pend: 0, again: false, drew: false, note: '', noteP: -1, w: -1, idle: 0 });
 }
+// Auch bei einer laufenden Siebner-Kette muss die zweitletzte Karte angekündigt werden können.
+const canAnnounceTschau = V => V.g === 'sepp' && V.phase === 'play' && V.turn === V.me && V.hand.length === 2 && V.legal.length > 0;
 function legalSepp(S, h) {
   const top = S.pile[S.pile.length - 1], s = S.wish >= 0 ? S.wish : suit(top);
   if (S.pend) return h.filter(c => rank(c) === 1);

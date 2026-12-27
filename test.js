@@ -1,4 +1,5 @@
 const fs=require('fs');const E=new Function(fs.readFileSync(__dirname+'/engine.js','utf8')+';return {legal,winnerIdx,points,findWeis,newSchieber,dealSchieber,actSchieber,stepSchieber,botSchieber,newSepp,dealSepp,actSepp,botSepp,legalSepp,viewOf,policy,weisName,cardName}')();
+require('./test-regressions.js');
 const A=require('assert');const c=(s,r)=>s*9+r;
 // Regeln
 A.deepEqual(E.legal([c(0,5),c(1,0)],[c(0,3)],0),[c(0,5),c(1,0)]); // Puur muss nicht

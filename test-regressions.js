@@ -1,0 +1,129 @@
+/* Deterministische Regressionstests. Keine PeerJS-Verbindung und kein Browser erforderlich. */
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const src = ['engine.js', 'net.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+
+function setup() {
+  const peers = [], timers = new Map(), storage = new Map(), statuses = [];
+  let seq = 0;
+  class Connection {
+    constructor() { this.handlers = {}; this.sent = []; this.open = true; }
+    on(event, fn) { this.handlers[event] = fn; }
+    emit(event, value) { this.handlers[event]?.(value); }
+    send(message) { if (this.open) this.sent.push(JSON.parse(JSON.stringify(message))); }
+    close() { this.open = false; this.emit('close'); }
+  }
+  class Peer extends Connection {
+    constructor(id) { super(); this.id = id; peers.push(this); }
+    destroy() { this.destroyed = true; }
+  }
+  const math = Object.create(Math);
+  math.random = () => 0;
+  const ctx = vm.createContext({
+    Math: math, Peer, URLSearchParams,
+    crypto: { getRandomValues: a => a.fill(1) },
+    localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
+    location: { search: '' },
+    document: { addEventListener() {}, removeEventListener() {} },
+    setTimeout: (fn, ms) => { const id = ++seq; timers.set(id, { fn, ms }); return id; },
+    clearTimeout: id => timers.delete(id)
+  });
+  const E = vm.runInContext(src + '\n;({Host, PID, actSepp, viewOf, canAnnounceTschau})', ctx);
+  const host = E.Host({ code: '1234', online: true, opt: { game: 'schieber', mult: false },
+    seats: [{ pid: E.PID, name: 'Gastgeber' }], S: null }, () => {}, s => statuses.push(s));
+  host.push(); host.open();
+  const retry = () => {
+    const next = [...timers].find(([, t]) => t.ms === 2500);
+    assert.ok(next, 'Eine Wiederholung wurde erwartet');
+    timers.delete(next[0]); next[1].fn();
+  };
+  return { E, host, peers, timers, statuses, Connection, retry };
+}
+
+const guestA = 'a'.repeat(24), guestB = 'b'.repeat(24), guestC = 'c'.repeat(24);
+const join = (conn, pid) => conn.emit('data', { t: 'join', pid, name: pid[0] });
+const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schieber');
+
+{
+  const { host, peers, Connection } = setup();
+  const peer = peers.at(-1); peer.emit('open');
+  const a = new Connection(); peer.emit('connection', a);
+  join(a, 'invalid'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
+  join(a, guestA); join(a, guestB);
+  assert.equal(host.H.seats.filter(s => !s.bot).length, 2, 'Eine Verbindung darf nicht zwei Plätze belegen');
+  const b = new Connection(); peer.emit('connection', b); join(b, guestB);
+  assert.equal(host.H.seats.filter(s => !s.bot).length, 3, 'Ein weiterer echter Gast muss beitreten können');
+  host.start();
+  assert.equal(views(a).length, 1);
+  assert.equal(views(b).length, 1);
+  assert.equal(views(a)[0].v.hand.length, 9);
+  assert.equal(views(b)[0].v.hand.length, 9);
+  assert.notEqual(views(a)[0].v.me, views(b)[0].v.me);
+  assert.equal(new Set([...views(a)[0].v.hand, ...views(b)[0].v.hand]).size, 18);
+  join(a, guestB);
+  host.push();
+  assert.ok(views(a).every(m => m.v.me === views(a)[0].v.me), 'Auch nach einem zweiten Join darf nur die eigene Hand sichtbar sein');
+  assert.equal(b.open, true, 'Ein zweiter Join darf den anderen Gast nicht trennen');
+  const rejected = new Connection(); peer.emit('connection', rejected); join(rejected, guestC);
+  assert.equal(rejected.sent.at(-1).t, 'full', 'Neue Gäste nach Spielbeginn bleiben gesperrt');
+  const reconnect = new Connection(); peer.emit('connection', reconnect); join(reconnect, guestA);
+  assert.equal(a.open, false, 'Wiederverbinden ersetzt die alte Verbindung');
+  assert.equal(views(reconnect)[0].v.me, views(a)[0].v.me);
+  assert.deepEqual(views(reconnect)[0].v.hand, views(a)[0].v.hand);
+  const before = a.sent.length; a.emit('data', { t: 'ping' }); assert.equal(a.sent.length, before);
+  console.log('Regression OK: Spieleridentität, getrennte Karten und Wiederverbinden');
+}
+
+{
+  const { E } = setup();
+  const initial = () => {
+    const hands = [[1, 12], [15]], pile = [10];
+    return { g: 'sepp', phase: 'play', me: 0, turn: 0, n: 2, hands, pile,
+      stock: Array.from({length: 36}, (_, i) => i).filter(c => ![...hands.flat(), ...pile].includes(c)),
+      wish: -1, pend: 2, drew: false, again: false, wins: [0, 0] };
+  };
+  const S = initial(), V = E.viewOf(S, 0);
+  assert.equal(E.canAnnounceTschau(V), true, 'Tschau muss bei der zweitletzten Sieben möglich sein');
+  assert.equal(E.canAnnounceTschau(E.viewOf(S, 1)), false, 'Nur der aktive Spieler kann Tschau ankündigen');
+  assert.ok(E.actSepp(S, 0, { t: 'card', c: 1, tschau: true }));
+  assert.equal(S.hands[0].length, 1);
+  assert.equal(S.note, 'tschau');
+  assert.equal(S.pend, 4);
+  const T = initial();
+  assert.ok(E.actSepp(T, 0, { t: 'card', c: 1, tschau: false }));
+  assert.equal(T.hands[0].length, 3, 'Ohne Tschau werden weiterhin zwei Strafkarten gezogen');
+  assert.equal(T.note, 'vergessen');
+  console.log('Regression OK: Tschau während Siebner-Kette');
+}
+
+{
+  const { host, peers, timers, statuses, retry } = setup();
+  assert.equal(host.H.seats.length, 4, 'Schieber-Lobby enthält drei Computerplätze');
+  const used = new Set();
+  for (let i = 0; i < 4; i++) {
+    const p = peers.at(-1); used.add(p.id);
+    p.emit('error', { type: 'unavailable-id' }); retry();
+  }
+  used.add(peers.at(-1).id);
+  assert.equal(used.size, 5, 'Bei Kollision muss ohne menschliche Gäste jede neue Nummer verschieden sein');
+  peers.at(-1).emit('error', { type: 'unavailable-id' });
+  assert.equal(statuses.at(-1), 'code-conflict');
+  assert.ok(![...timers.values()].some(t => t.ms === 2500), 'Nach fünf Kollisionen endet die Wiederholung');
+  console.log('Regression OK: Tischnummer-Kollision mit Computerplätzen');
+}
+
+{
+  const { host, peers, Connection, timers, statuses, retry } = setup();
+  const first = peers.at(-1); first.emit('open');
+  const guest = new Connection(); first.emit('connection', guest); join(guest, guestA);
+  for (let i = 0; i < 4; i++) {
+    peers.at(-1).emit('error', { type: 'unavailable-id' }); retry();
+    assert.equal(host.H.code, '1234', 'Bei bestehenden Gästen bleibt die Nummer für Wiederverbindungen erhalten');
+  }
+  peers.at(-1).emit('error', { type: 'unavailable-id' });
+  assert.equal(statuses.at(-1), 'code-conflict');
+  assert.ok(![...timers.values()].some(t => t.ms === 2500));
+  console.log('Regression OK: Kollision mit bestehenden Gästen endet kontrolliert');
+}

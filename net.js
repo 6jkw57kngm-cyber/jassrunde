@@ -46,16 +46,21 @@ function Host(saved, onView, onStatus) {
     let s = H.seats.find(x => x.pid === pid);
     if (!s) {
       const b = [2, 1, 3].find(i => H.seats[i] && H.seats[i].bot);                 // Gäste ersetzen Computer
-      if (H.S || (H.seats.length >= 4 && !b)) { conn.send({ t: 'full', started: !!H.S }); return; }
+      if (H.S || (H.seats.length >= 4 && !b)) { conn.send({ t: 'full', started: !!H.S }); return false; }
       s = { pid, name: cleanName(name) }; if (b && (H.opt.game === 'schieber' || H.seats.length >= 4)) H.seats[b] = s; else H.seats.push(s);
     }
-    s.name = cleanName(name); delete s.gone; const old = live.get(pid); live.set(pid, { conn, at: Date.now() }); if (old && old.conn !== conn) old.conn.close(); push();
+    s.name = cleanName(name); delete s.gone; const old = live.get(pid); live.set(pid, { conn, at: Date.now() }); if (old && old.conn !== conn) old.conn.close(); push(); return true;
   }
   function wire(conn) {
     let pid = null;
     conn.on('data', d => {
       if (!d || typeof d !== 'object') return;
-      if (d.t === 'join' && typeof d.pid === 'string' && d.pid !== PID) { pid = d.pid; join(pid, d.name, conn); }
+      if (d.t === 'join') {
+        // Eine Verbindung darf genau eine Spieleridentität annehmen. Wiederverbinden erfolgt über eine neue Verbindung.
+        if (pid !== null || typeof d.pid !== 'string' || !/^[0-9a-f]{24}$/.test(d.pid) || d.pid === PID) return;
+        pid = d.pid;
+        if (!join(pid, d.name, conn)) pid = null;
+      }
       else if (pid && live.get(pid)?.conn === conn) {
         const l = live.get(pid), s = H.seats.find(x => x.pid === pid); l.at = Date.now();
         if (d.t === 'ping') { conn.send({ t: 'pong' }); if (s && s.gone) { delete s.gone; push(); } }
@@ -68,13 +73,21 @@ function Host(saved, onView, onStatus) {
   function open() {
     if (dead || !H.online) return;
     if (!H.code) H.code = String(1000 + rnd(9000));
-    onStatus('wait'); peer = new Peer(PREFIX + H.code, peerOpt());
-    peer.on('open', () => { tries = 0; onStatus('ok'); push(); });
-    peer.on('connection', wire);
-    peer.on('disconnected', () => { onStatus('wait'); setTimeout(() => { if (!dead && peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
-    peer.on('error', e => {
-      if (dead) return;
-      if (e.type === 'unavailable-id') { peer.destroy(); if (!H.S && H.seats.length < 2 && tries++ > 1) H.code = ''; setTimeout(open, 2500); }
+    onStatus('wait'); const current = peer = new Peer(PREFIX + H.code, peerOpt());
+    current.on('open', () => { if (dead || peer !== current) return; tries = 0; onStatus('ok'); push(); });
+    current.on('connection', conn => { if (!dead && peer === current) wire(conn); });
+    current.on('disconnected', () => { if (dead || peer !== current) return; onStatus('wait'); setTimeout(() => { if (!dead && peer === current && !current.destroyed && current.disconnected) current.reconnect(); }, 1500); });
+    current.on('error', e => {
+      if (dead || peer !== current) return;
+      if (e.type === 'unavailable-id') {
+        peer = null; current.destroy();
+        // Computerplätze sind keine Gäste. Ohne weitere Menschen darf der Gastgeber eine neue Nummer wählen.
+        const hasGuests = H.seats.some(s => !s.bot && s.pid !== PID);
+        if (++tries >= 5) { onStatus('code-conflict'); push(); return; }
+        if (!hasGuests) H.code = String(1000 + (Number(H.code) - 1000 + 1 + rnd(8999)) % 9000);
+        // Mit Gästen bleibt die bisherige Nummer erhalten, damit Wiederverbinden möglich bleibt.
+        setTimeout(open, 2500);
+      }
       else if (peer.destroyed || ['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { onStatus('err'); if (live.size === 0) { peer.destroy(); setTimeout(open, 4000); } }
     });
   }
