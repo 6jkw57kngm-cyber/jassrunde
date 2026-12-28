@@ -205,7 +205,7 @@ function renderHose() {
   const hand = V.hand.map((c, k) => `<button data-a="hcard" data-i="${c}" data-c="${c}" class="${sel === c ? 'sel' : ''}" aria-pressed="${sel === c}" aria-disabled="${!single}" aria-label="${cardName(c)}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`).join('');
   const own = V.hand.length ? `<div class="pts">Du hast <b>${points31(V.hand)}</b></div>` : '';
   const btn = (mine && V.phase === 'dealer' ? `<button class="${hoseScore(V.hand) >= 17 ? 'main' : ''}" data-a="keep">Behalten</button><button class="${hoseScore(V.hand) >= 17 ? '' : 'main'}" data-a="redeal">Alle wechseln</button>`
-    : can ? `<button class="${all && V.first ? 'main' : ''}" data-a="swapall">${all ? 'Alle nehmen' : 'Alle tauschen'}</button>${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
+    : can ? `${all ? `<button class="${V.first ? 'main' : ''}" data-a="swapall">Alle nehmen</button>` : ''}${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
     + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
   const score = V.seats.map((s, i) => `<div class="${V.turn === i ? 'now' : ''}">${esc(nm(i))}<b class="lives" role="img" aria-label="${lifeText(V.lives[i])}">${lifeMarks(V.lives[i])}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -362,7 +362,7 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul>
 <h3>Hose abe</h3><ul>
 <li>Vier Spieler, je drei Karten, drei offen in der Mitte. Der Geber darf zu Beginn sein ganzes Blatt wechseln.</li>
-<li>Wer dran ist, tauscht eine Karte oder alle drei, oder klopft. Zum Tauschen tippst du eine Handkarte und eine Tischkarte an. Nach dem Klopfen darf jede andere Person noch einmal tauschen oder behalten.</li>
+<li>Wer dran ist, tauscht eine Karte oder klopft. Zum Tauschen tippst du eine Handkarte und eine Tischkarte an. Nach dem Klopfen darf jede andere Person noch einmal tauschen oder behalten.</li>
 <li>In der ersten Runde muss jede Person tauschen. Klopfen geht erst danach.</li>
 <li>Liegen in der Mitte drei Karten derselben Farbe, gibt es keinen Einzeltausch: alle drei nehmen oder klopfen (nach einem Klopfen: oder behalten).</li>
 <li>Es zählt eine Farbe: 6 bis 9 nach Zahl, Banner bis König 10, Ass 11. Drei gleiche Werte zählen 30,5.</li>

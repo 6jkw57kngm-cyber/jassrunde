@@ -34,11 +34,12 @@ const M = [c(0, 8), c(1, 8), c(2, 8)];
     assert.ok(!E.actHose(S, p, { t: 'knock' }), 'in der ersten Runde nicht klopfen');
     assert.ok(!E.actHose(S, p, { t: 'stay' }));
     assert.equal(E.viewOf(S, p).first, true);
-    assert.ok(E.actHose(S, p, { t: 'swapall' }));
+    assert.ok(!E.actHose(S, p, { t: 'swapall' }), 'gemischte Farben: nicht alle tauschen');
+    assert.ok(E.actHose(S, p, { t: 'swap', h: S.hands[p][0], c: S.mid[2] }));
   }
   assert.equal(E.viewOf(S, 1).first, false); assert.ok(E.actHose(S, 1, { t: 'knock' }), 'ab der zweiten Runde');
   const T = set([[], H[1], [], H[3]], [c(3, 3), c(3, 4), c(1, 0)], [-1, 3, -1, 3]); T.turns = 0;
-  E.actHose(T, 1, { t: 'swapall' }); E.actHose(T, 3, { t: 'swapall' }); assert.ok(E.actHose(T, 1, { t: 'knock' }), 'zu zweit reicht je ein Tausch');
+  for (const p of [1, 3]) assert.ok(E.actHose(T, p, { t: 'swap', h: T.hands[p][0], c: T.mid[2] })); assert.ok(E.actHose(T, 1, { t: 'knock' }), 'zu zweit reicht je ein Tausch');
 }
 { // Drei gleiche Farben in der Mitte: nur alle nehmen oder klopfen
   const mono = [c(3, 3), c(3, 4), c(3, 6)];
