@@ -44,7 +44,7 @@ function setup() {
 
 const guestA = 'a'.repeat(24), guestB = 'b'.repeat(24), guestC = 'c'.repeat(24);
 const tokenFor = pid => pid[0].repeat(32);
-const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 3, pid, token, name: pid[0] });
+const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 4, pid, token, name: pid[0] });
 const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schieber');
 
 {

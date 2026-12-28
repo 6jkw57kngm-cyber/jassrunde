@@ -16,7 +16,7 @@ assert.equal(E.hoseScore([c(0, 2), c(1, 2), c(3, 2)]), 30.5);
 assert.ok(E.feuer([c(0, 8), c(1, 8), c(2, 8)]) && !E.feuer([c(0, 7), c(1, 7), c(2, 7)]));
 
 // Feste Lage: Geber ist Platz 0
-const set = (hands, mid, lives = [3, 3, 3, 3]) => ({ g: 'hose', lives: [...lives], dealer: 0, round: 1, hands: hands.map(h => [...h]), extra: [], mid: [...mid], phase: 'play', turn: 1, knock: -1, turns: 0, note: '', noteP: -1, end: '', by: -1, losers: [], winner: -1 });
+const set = (hands, mid, lives = [3, 3, 3, 3]) => ({ g: 'hose', lives: [...lives], dealer: 0, round: 1, hands: hands.map(h => [...h]), extra: [], mid: [...mid], phase: 'play', turn: 1, knock: -1, turns: 4, note: '', noteP: -1, end: '', by: -1, losers: [], winner: -1 });
 const H = [[c(0, 0), c(1, 1), c(2, 2)], [c(0, 4), c(0, 7), c(3, 0)], [c(1, 4), c(1, 5), c(3, 1)], [c(2, 6), c(2, 7), c(3, 2)]];
 const M = [c(0, 8), c(1, 8), c(2, 8)];
 
@@ -27,6 +27,27 @@ const M = [c(0, 8), c(1, 8), c(2, 8)];
   assert.ok(E.actHose(S, 1, { t: 'swap', h: c(3, 0), c: c(0, 8) }));
   assert.equal(S.end, '31'); assert.equal(S.by, 1); assert.deepEqual(plain(S.losers), [0]); assert.deepEqual(plain(S.lives), [2, 3, 3, 3]);
   assert.equal(S.mid[0], c(3, 0), 'abgelegte Karte liegt am selben Platz');
+}
+{ // Erste Runde: tauschen ist Pflicht, klopfen erst danach
+  const S = set(H, [c(3, 3), c(3, 4), c(1, 0)]); S.turns = 0;
+  for (const p of [1, 2, 3, 0]) {
+    assert.ok(!E.actHose(S, p, { t: 'knock' }), 'in der ersten Runde nicht klopfen');
+    assert.ok(!E.actHose(S, p, { t: 'stay' }));
+    assert.equal(E.viewOf(S, p).first, true);
+    assert.ok(E.actHose(S, p, { t: 'swapall' }));
+  }
+  assert.equal(E.viewOf(S, 1).first, false); assert.ok(E.actHose(S, 1, { t: 'knock' }), 'ab der zweiten Runde');
+  const T = set([[], H[1], [], H[3]], [c(3, 3), c(3, 4), c(1, 0)], [-1, 3, -1, 3]); T.turns = 0;
+  E.actHose(T, 1, { t: 'swapall' }); E.actHose(T, 3, { t: 'swapall' }); assert.ok(E.actHose(T, 1, { t: 'knock' }), 'zu zweit reicht je ein Tausch');
+}
+{ // Drei gleiche Farben in der Mitte: nur alle nehmen oder klopfen
+  const mono = [c(3, 3), c(3, 4), c(3, 6)];
+  const S = set(H, mono);
+  assert.ok(!E.actHose(S, 1, { t: 'swap', h: c(3, 0), c: c(3, 3) }), 'kein Einzeltausch');
+  const K = set(H, mono); assert.ok(E.actHose(K, 1, { t: 'knock' }));
+  assert.ok(!E.actHose(K, 2, { t: 'swap', h: c(1, 4), c: c(3, 3) })); assert.ok(E.actHose(K, 2, { t: 'stay' }), 'nach dem Klopfen auch behalten');
+  assert.ok(E.actHose(S, 1, { t: 'swapall' })); assert.deepEqual(plain(S.hands[1]), mono);
+  const F = set(H, mono); F.turns = 0; assert.ok(!E.actHose(F, 1, { t: 'knock' })); assert.ok(E.actHose(F, 1, { t: 'swapall' }), 'erste Runde: alle nehmen');
 }
 { // Klopfen: jede andere Person ist noch genau einmal dran
   const S = set(H, [c(3, 3), c(3, 4), c(1, 0)]);

@@ -15,7 +15,7 @@ const gameName = g => GAME_LIST.find(([x]) => x === g)?.[1];
 const lastGame = () => gameName(store.get('game')) ? store.get('game') : 'schieber';
 function home(join = '') {
   dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); pendingJoin = ''; pendingStart = null; host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
-  app.innerHTML = `<div class="page start"><header><h1>Jassrunde</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
+  app.innerHTML = `<div class="page start"><header><h1>Karten-Spiel</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
   <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[[7, -18], [17, -6], [23, 6], [32, 18]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div></div>
   <div class="col actions">${h && h.S ? `<button class="main" data-a="resume">${gameName(h.S.g) || 'Letzte Runde'} weiterspielen</button>` : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
   ${join ? '' : `<div class="seg games" role="group" aria-label="Spiel wählen">${GAME_LIST.map(([x, l]) => `<button data-a="game" data-v="${x}" aria-pressed="${x === lastGame()}">${l}</button>`).join('')}</div>`}
@@ -104,9 +104,10 @@ function prompt() {
     if (V.phase === 'dealer') return mine ? 'Behalten oder alle wechseln?' : `${esc(nm(V.turn))} gibt`;
     const knocked = V.knock < 0 ? '' : V.knock === V.me ? 'Du hast geklopft' : `${esc(nm(V.knock))} hat geklopft`;
     if (!mine) return knocked || `${esc(nm(V.turn))} ist dran`;
+    if (oneSuit(V.mid)) return V.first ? 'Gleiche Farbe: nimm alle drei' : `Gleiche Farbe: alle oder ${knocked ? 'behalten' : 'klopfen'}`;
     if (sel >= 0) return 'Jetzt eine Tischkarte wählen';
     if (selMid >= 0) return 'Jetzt eine Handkarte wählen';
-    return knocked ? `Letzte Runde: ${knocked}` : 'Tauschen oder klopfen';
+    return knocked ? `Letzte Runde: ${knocked}` : V.first ? 'Erste Runde: Du musst tauschen' : 'Tauschen oder klopfen';
   }
   if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
   if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
@@ -196,15 +197,15 @@ function renderHose() {
     const tag = note ? '' : V.knock === i ? '<em class="knock">geklopft</em>' : V.lives[i] < 0 ? '<em>draussen</em>' : V.dealer === i ? '<em>gibt</em>' : '';
     return `<div data-p="${i}" class="pl p${p} ${V.turn === i ? 'on' : ''} ${s.off ? 'off' : ''} ${V.lives[i] < 0 ? 'gone' : ''}"><span>${esc(s.name)}</span><div class="backs" aria-hidden="true">${backSVG.repeat(V.counts[i])}</div>${tag}${note}</div>`;
   }).join('');
-  const can = hoseTurn();
+  const can = hoseTurn(), all = V.phase === 'play' && oneSuit(V.mid), single = can && !all;
   const mid = V.phase === 'dealer' ? `<div class="mid" role="img" aria-label="Drei verdeckte Tischkarten">${`<div>${backSVG}</div>`.repeat(3)}</div>`
-    : `<div class="mid" role="group" aria-label="Karten in der Mitte">${V.mid.map(c => `<button data-a="mcard" data-i="${c}" data-c="${c}" class="${selMid === c ? 'sel' : ''}" aria-pressed="${selMid === c}" aria-disabled="${!can}" aria-label="Tischkarte ${cardName(c)}">${cardSVG(c)}</button>`).join('')}</div>`;
+    : `<div class="mid ${all ? 'all' : ''}" role="group" aria-label="Karten in der Mitte${all ? ', alle gleiche Farbe' : ''}">${V.mid.map(c => `<button data-a="mcard" data-i="${c}" data-c="${c}" class="${selMid === c ? 'sel' : ''}" aria-pressed="${selMid === c}" aria-disabled="${!single}" aria-label="Tischkarte ${cardName(c)}">${cardSVG(c)}</button>`).join('')}</div>`;
   if (dealt !== hk) born.set('d' + hk, performance.now());
   const dealing = !calm.matches && age('d' + hk) < 1200;
-  const hand = V.hand.map((c, k) => `<button data-a="hcard" data-i="${c}" data-c="${c}" class="${sel === c ? 'sel' : ''}" aria-pressed="${sel === c}" aria-disabled="${!can}" aria-label="${cardName(c)}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`).join('');
+  const hand = V.hand.map((c, k) => `<button data-a="hcard" data-i="${c}" data-c="${c}" class="${sel === c ? 'sel' : ''}" aria-pressed="${sel === c}" aria-disabled="${!single}" aria-label="${cardName(c)}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`).join('');
   const own = V.hand.length ? `<div class="pts">Du hast <b>${points31(V.hand)}</b></div>` : '';
   const btn = (mine && V.phase === 'dealer' ? `<button class="${hoseScore(V.hand) >= 17 ? 'main' : ''}" data-a="keep">Behalten</button><button class="${hoseScore(V.hand) >= 17 ? '' : 'main'}" data-a="redeal">Alle wechseln</button>`
-    : can ? `<button data-a="swapall">Alle tauschen</button>${V.knock < 0 ? '<button data-a="knock">Klopfen</button>' : '<button data-a="stay">Behalten</button>'}` : '')
+    : can ? `<button class="${all && V.first ? 'main' : ''}" data-a="swapall">${all ? 'Alle nehmen' : 'Alle tauschen'}</button>${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
     + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
   const score = V.seats.map((s, i) => `<div class="${V.turn === i ? 'now' : ''}">${esc(nm(i))}<b class="lives" role="img" aria-label="${lifeText(V.lives[i])}">${lifeMarks(V.lives[i])}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -238,6 +239,7 @@ function moveCards(before) {
 function chooseSwap(h, c) {
   if (V.phase === 'dealer' && V.turn === V.me) return toast('Zuerst «Behalten» oder «Alle wechseln»');
   if (!hoseTurn()) return toast('Du bist noch nicht dran');
+  if (oneSuit(V.mid)) return toast('Gleiche Farbe in der Mitte: nur alle drei zusammen');
   if (h >= 0) sel = sel === h ? -1 : h; else selMid = selMid === c ? -1 : c;
   if (sel >= 0 && selMid >= 0) { const a = { t: 'swap', h: sel, c: selMid }; sel = selMid = -1; return act(a); }
   for (const b of app.querySelectorAll('.game.hose [data-c]')) { const on = +b.dataset.c === sel || +b.dataset.c === selMid; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }
@@ -361,6 +363,8 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <h3>Hose abe</h3><ul>
 <li>Vier Spieler, je drei Karten, drei offen in der Mitte. Der Geber darf zu Beginn sein ganzes Blatt wechseln.</li>
 <li>Wer dran ist, tauscht eine Karte oder alle drei, oder klopft. Zum Tauschen tippst du eine Handkarte und eine Tischkarte an. Nach dem Klopfen darf jede andere Person noch einmal tauschen oder behalten.</li>
+<li>In der ersten Runde muss jede Person tauschen. Klopfen geht erst danach.</li>
+<li>Liegen in der Mitte drei Karten derselben Farbe, gibt es keinen Einzeltausch: alle drei nehmen oder klopfen (nach einem Klopfen: oder behalten).</li>
 <li>Es zählt eine Farbe: 6 bis 9 nach Zahl, Banner bis König 10, Ass 11. Drei gleiche Werte zählen 30,5.</li>
 <li>31 («Hose abe») wird sofort aufgedeckt und beendet die Runde.</li>
 <li>Füür im Dach: Drei Asse beenden die Runde sofort, alle anderen verlieren einen Einsatz.</li>
@@ -467,7 +471,7 @@ const A = {
   game: d => { store.set('game', d.v); document.querySelectorAll('.games button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); },
   opt: d => { swapSel = -1; if (d.k === 'game') store.set('game', d.v); host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
   swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
-  async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Jasstisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Jassrunde', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },
+  async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Kartentisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Karten-Spiel', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },
   start: () => { hideSheet(); host.start(); }, next: () => { hideSheet(); host.next(); }, lobby: () => { hideSheet(); host.lobby(); },
   quit() { if (V && V.g !== 'lobby' && !confirmLeave) { confirmLeave = true; return menu(); } if (host) host.close(); if (client) client.close(); home(); },
   hcard: d => chooseSwap(+d.i, -1), mcard: d => chooseSwap(-1, +d.i),

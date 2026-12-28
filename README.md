@@ -1,4 +1,6 @@
-# Jassrunde
+# Karten-Spiel
+
+Die Adresse und das Repository heissen weiterhin `jassrunde`, damit installierte Apps weiter funktionieren.
 
 Schieber, Tschau Sepp und Hose abe mit Deutschschweizer Karten, als Web-App für iPhone und iPad.
 Hose abe wird zu viert gespielt, mit drei Einsätzen pro Person und «Füür im Dach».

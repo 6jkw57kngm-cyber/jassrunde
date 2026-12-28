@@ -248,6 +248,8 @@ function hoseScore(h) {
 }
 const feuer = h => h.length === 3 && h.every(c => rank(c) === 8);           // Füür im Dach: drei Asse
 const inGame = S => [0, 1, 2, 3].filter(p => S.lives[p] >= 0);
+const oneSuit = m => m.length === 3 && m.every(c => suit(c) === suit(m[0]));   // drei gleiche Farben: nur alle nehmen oder klopfen
+const hoseFirst = S => S.turns < inGame(S).length;                             // erste Runde: jede Person muss tauschen
 const nextIn = (S, p) => { do p = (p + 1) % 4; while (S.lives[p] < 0); return p; };
 function newHose() { const S = { g: 'hose', lives: [3, 3, 3, 3], dealer: rnd(4), round: 0 }; dealHose(S); return S; }
 function dealHose(S) {
@@ -282,11 +284,11 @@ function actHose(S, p, a) {
     return true;
   }
   if (S.phase !== 'play') return false;
-  if (a.t === 'swap') {
+  if (a.t === 'swap' && !oneSuit(S.mid)) {
     const i = h.indexOf(a.h), j = S.mid.indexOf(a.c); if (i < 0 || j < 0) return false;
     h[i] = a.c; S.mid[j] = a.h; S.note = 'tauscht';                       // am selben Platz, damit nichts springt
   } else if (a.t === 'swapall') { S.hands[p] = S.mid; S.mid = h; S.note = 'alle'; }
-  else if (a.t === 'knock' && S.knock < 0) { S.knock = p; S.note = 'klopft'; }
+  else if (a.t === 'knock' && S.knock < 0 && !hoseFirst(S)) { S.knock = p; S.note = 'klopft'; }
   else if (a.t === 'stay' && S.knock >= 0) S.note = 'bleibt';
   else return false;
   S.noteP = p; S.turns++;
@@ -300,20 +302,19 @@ const hoseWorth = h => feuer(h) ? 99 : hoseScore(h) + h.reduce((a, c) => a + hos
 function botHose(S, p) {
   const h = S.hands[p];
   if (S.phase === 'dealer') return { t: hoseScore(h) < 17 ? 'redeal' : 'keep' };
-  let best = null, bv = -1;
-  for (const x of h) for (const c of S.mid) { const v = hoseWorth(h.map(y => y === x ? c : y)); if (v > bv) bv = v, best = { t: 'swap', h: x, c }; }
-  const all = hoseWorth(S.mid), move = all > bv ? { t: 'swapall' } : best, gain = Math.max(all, bv) - hoseWorth(h);
-  if (Math.max(all, bv) >= 31) return move;
-  if (S.knock >= 0) return gain > .3 ? move : { t: 'stay' };
-  const now = hoseScore(h);
-  if (now >= 26 + rnd(3) || S.turns >= 12) return { t: 'knock' };
-  if (gain > .3) return move;
-  return now >= 21 || S.turns >= 8 ? { t: 'knock' } : move;                // sonst das kleinste Übel
+  let best = { t: 'swapall' }, bv = hoseWorth(S.mid);
+  if (!oneSuit(S.mid)) for (const x of h) for (const c of S.mid) { const v = hoseWorth(h.map(y => y === x ? c : y)); if (v >= bv) bv = v, best = { t: 'swap', h: x, c }; }
+  if (hoseFirst(S) || bv >= 31) return best;
+  const gain = bv - hoseWorth(h), now = hoseScore(h), hold = { t: S.knock >= 0 ? 'stay' : 'knock' };
+  if (S.knock >= 0) return gain > .3 ? best : hold;
+  if (now >= 26 + rnd(3) || S.turns >= 12) return hold;
+  if (gain > .3) return best;
+  return now >= 21 || S.turns >= 8 ? hold : best;                          // sonst das kleinste Übel
 }
 function viewHose(S, p) {
   const over = S.phase === 'round' || S.phase === 'game';
   return { g: 'hose', phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP, legal: S.turn === p ? S.hands[p].slice() : [],
-    mid: S.mid.slice(), dealer: S.dealer, knock: S.knock, lives: S.lives.slice(), end: S.end, by: S.by, losers: S.losers.slice(), winner: S.winner, shown: over ? S.hands.map(h => h.slice()) : null };
+    mid: S.mid.slice(), first: hoseFirst(S), dealer: S.dealer, knock: S.knock, lives: S.lives.slice(), end: S.end, by: S.by, losers: S.losers.slice(), winner: S.winner, shown: over ? S.hands.map(h => h.slice()) : null };
 }
 
 /* ---------- Sicht eines Spielers: fremde Karten bleiben geheim ---------- */

@@ -5,7 +5,7 @@ const randomHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x
 const PID = store.get('pid') || (() => { const p = randomHex(12); store.set('pid', p); return p; })();
 // Nur der fest konfigurierte, verschlüsselte PeerJS-Dienst. Keine Server-Umschaltung via URL-Parameter.
 const peerOpt = () => ({ secure: true });
-const PREFIX = 'jassrunde-v1-', PROTOCOL = 3, REQUEST_TTL = 45000, MAX_REQUESTS = 4;
+const PREFIX = 'jassrunde-v1-', PROTOCOL = 4, REQUEST_TTL = 45000, MAX_REQUESTS = 4;
 const BOTS = ['Vreni', 'Köbi', 'Heidi'];
 const GAMES = ['schieber', 'sepp', 'hose'];
 const RULE = g => g === 'sepp' ? actSepp : g === 'hose' ? actHose : actSchieber;
@@ -50,7 +50,7 @@ function validView(v, code) {
       !cards(v.legal) || !v.legal.every(c => v.hand.includes(c)) || !optSeat(v.noteP) ||
       !boundedText(v.note, 20) || !/^(?:|stoeck|tschau|sepp|vergessen|passt|zieht\d{1,2}|klopft|tauscht|alle|bleibt)$/.test(v.note)) return false;
   if (v.g === 'hose') {
-    return ['dealer', 'play', 'round', 'game'].includes(v.phase) && cards(v.mid, 3) && (v.mid.length === 0 || v.mid.length === 3) && seat(v.dealer) && optSeat(v.knock) &&
+    return ['dealer', 'play', 'round', 'game'].includes(v.phase) && cards(v.mid, 3) && (v.mid.length === 0 || v.mid.length === 3) && bool(v.first) && seat(v.dealer) && optSeat(v.knock) &&
       Array.isArray(v.lives) && v.lives.length === 4 && v.lives.every(x => range(x, -1, 3)) && ['', 'knock', '31', 'feuer'].includes(v.end) && optSeat(v.by) &&
       Array.isArray(v.losers) && v.losers.length <= 4 && v.losers.every(seat) && optSeat(v.winner) && (v.shown === null || Array.isArray(v.shown) && v.shown.length === 4 && v.shown.every(h => cards(h, 3)));
   }

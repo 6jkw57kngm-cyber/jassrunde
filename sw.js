@@ -1,6 +1,6 @@
 /* Versionsgebundener App-Shell-Cache: alle Kernressourcen werden gemeinsam installiert.
    Cache-first hält HTML und Skripte derselben Version auch bei HTTP-Fehlern zusammen. */
-const C = 'jassrunde-17';
+const C = 'jassrunde-18';
 const F = ['./', 'index.html', 'style.css', 'engine.js', 'cards.js', 'net.js', 'motion.js', 'ui.js', 'peerjs.min.js', 'icon.png', 'manifest.json'];
 const coreURL = path => new URL(path, self.registration.scope).href;
 const files = new Map(F.map(path => [new URL(path, self.registration.scope).pathname, coreURL(path)]));
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
       const retry = await cache.match(key);
       return retry || res;
     } catch {
-      return await cache.match(key) || new Response('Jassrunde ist noch nicht offline verfügbar. Bitte lade die App einmal online.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      return await cache.match(key) || new Response('Karten-Spiel ist noch nicht offline verfügbar. Bitte lade die App einmal online.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
   })());
 });

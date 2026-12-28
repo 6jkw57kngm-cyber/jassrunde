@@ -1,4 +1,4 @@
-/* Jassrunde – Swiss Minimal Edition.
+/* Karten-Spiel – Swiss Minimal Edition.
    Alle 36 Vorderseiten und die Rückseite sind eigenständige SVG-Vektorgrafiken.
    IDs, Kartenformat und suit()/rank() bleiben unverändert. */
 const CREAM = '#fff7e9';
