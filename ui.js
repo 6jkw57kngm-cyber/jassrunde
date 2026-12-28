@@ -182,8 +182,8 @@ const XY = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]];
 const MENU_BTN = '<button class="menubtn" data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button>';
 
 /* ---------- Hose abe ---------- */
-const lifeMarks = l => l < 0 ? 'raus' : l === 0 ? 'schwimmt' : '●'.repeat(l) + '○'.repeat(3 - l);
-const lifeText = l => l < 0 ? 'ausgeschieden' : l === 0 ? 'schwimmt' : `${l} ${l === 1 ? 'Einsatz' : 'Einsätze'}`;
+const lifeMarks = (l, me) => l < 0 ? 'raus' : l === 0 ? me ? 'schwimmst' : 'schwimmt' : '●'.repeat(l) + '○'.repeat(3 - l);
+const lifeText = (l, me) => l < 0 ? 'ausgeschieden' : l === 0 ? me ? 'schwimmst' : 'schwimmt' : `${l} ${l === 1 ? 'Einsatz' : 'Einsätze'}`;
 const points31 = h => feuer(h) ? '3 Asse' : String(hoseScore(h)).replace('.', ',');
 const hoseTurn = () => V.phase === 'play' && V.turn === V.me;
 function renderHose() {
@@ -208,7 +208,7 @@ function renderHose() {
   const btn = (mine && V.phase === 'dealer' ? `<button class="${hoseScore(V.hand) >= 17 ? 'main' : ''}" data-a="keep">Behalten</button><button class="${hoseScore(V.hand) >= 17 ? '' : 'main'}" data-a="redeal">Alle wechseln</button>`
     : can ? `${all || triple ? `<button class="${(all && V.first) || (triple && hoseScore(V.hand) < 30.5) ? 'main' : ''}" data-a="swapall">Alle nehmen</button>` : ''}${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
     + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
-  const score = V.seats.map((s, i) => `<div class="${V.turn === i ? 'now' : ''}">${esc(nm(i))}<b class="lives" role="img" aria-label="${lifeText(V.lives[i])}">${lifeMarks(V.lives[i])}</b></div>`).join('');
+  const score = V.seats.map((s, i) => `<div class="${V.turn === i ? 'now' : ''}">${esc(nm(i))}<b class="lives ${V.lives[i] > 0 ? '' : 'word'}" role="img" aria-label="${lifeText(V.lives[i], i === V.me)}">${lifeMarks(V.lives[i], i === V.me)}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
   app.innerHTML = `<div class="game hose" data-hk="${hk}" style="--cw:${cw}px;--tw:${tw}px;--step:${cw + 12}px"><div class="bar"><div class="score slate">${score}</div></div>
   <div class="table">${inAct ? '' : MENU_BTN}${pl}${mid}${own}</div><div class="act">${inAct ? MENU_BTN : ''}<p>${prompt()}</p>${btn}</div>
@@ -343,7 +343,7 @@ function ending() {
     const t = V.phase === 'game' ? (V.winner === V.me ? 'Du hast gewonnen!' : `${esc(nm(V.winner))} gewinnt`) : V.end === 'feuer' ? 'Füür im Dach!' : V.end === '31' ? 'Hose abe!' : 'Runde vorbei';
     const why = V.end === 'feuer' ? `${V.by === V.me ? 'Du hast' : `${esc(nm(V.by))} hat`} drei Asse. ` : V.end === '31' ? `${V.by === V.me ? 'Du hast' : `${esc(nm(V.by))} hat`} 31. ` : '';
     const lost = V.losers.length ? `Ein Einsatz weniger: ${V.losers.map(i => esc(nm(i))).join(', ')}.` : 'Niemand verliert einen Einsatz.';
-    const rows = V.shown.map((h, i) => h.length ? `<tr class="${V.losers.includes(i) ? 'lost' : ''}"><td>${esc(nm(i))}<small>${lifeText(V.lives[i])}</small></td><td><span class="mini" role="img" aria-label="${h.map(cardName).join(', ')}">${h.map(cardSVG).join('')}</span></td><td>${points31(h)}</td></tr>` : '').join('');
+    const rows = V.shown.map((h, i) => h.length ? `<tr class="${V.losers.includes(i) ? 'lost' : ''}"><td>${esc(nm(i))}<small>${lifeText(V.lives[i], i === V.me)}</small></td><td><span class="mini" role="img" aria-label="${h.map(cardName).join(', ')}">${h.map(cardSVG).join('')}</span></td><td>${points31(h)}</td></tr>` : '').join('');
     const nobody = !V.seats.some((s, i) => !s.bot && V.lives[i] >= 0);      // nur noch Computer im Spiel
     return showSheet(`<h2>${t}</h2><p>${why}${lost}</p><table class="hands">${rows}</table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'round' && nobody ? '<button data-a="start">Neue Partie</button>' : ''}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`, true);
   }

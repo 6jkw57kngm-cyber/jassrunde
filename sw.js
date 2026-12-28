@@ -1,6 +1,6 @@
 /* Versionsgebundener App-Shell-Cache: alle Kernressourcen werden gemeinsam installiert.
    Cache-first hält HTML und Skripte derselben Version auch bei HTTP-Fehlern zusammen. */
-const C = 'jassrunde-20';
+const C = 'jassrunde-21';
 const F = ['./', 'index.html', 'style.css', 'engine.js', 'cards.js', 'net.js', 'motion.js', 'ui.js', 'peerjs.min.js', 'icon.png', 'manifest.json'];
 const coreURL = path => new URL(path, self.registration.scope).href;
 const files = new Map(F.map(path => [new URL(path, self.registration.scope).pathname, coreURL(path)]));
