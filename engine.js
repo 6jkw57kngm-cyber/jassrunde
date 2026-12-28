@@ -187,10 +187,12 @@ function botSchieber(S, p) {
 function newSepp(n) { const S = { g: 'sepp', n, wins: Array(n).fill(0), start: rnd(n) - 1, round: 0 }; dealSepp(S); return S; }
 function dealSepp(S) {
   const d = deck(); S.hands = Array.from({ length: S.n }, () => sortHand(d.splice(0, 7)));
-  const i = d.findIndex(c => [0, 3, 4, 6, 7].includes(rank(c)));                 // Startkarte ohne Sonderwirkung
+  const i = d.findIndex(c => [0, 3, 6, 7].includes(rank(c)));                 // Startkarte ohne Sonderwirkung
   S.pile = d.splice(i, 1); S.stock = d; S.start = (S.start + 1) % S.n;
-  Object.assign(S, { round: S.round + 1, phase: 'play', turn: S.start, wish: -1, pend: 0, again: false, drew: false, note: '', noteP: -1, w: -1, idle: 0 });
+  Object.assign(S, { round: S.round + 1, phase: 'play', turn: S.start, wish: -1, pend: 0, again: false, drew: false, note: '', noteP: -1, w: -1, idle: 0, dir: 1 });
 }
+// Nächster Platz in Spielrichtung; jeder Banner dreht sie (ohne dir: Spielstand aus einer älteren Version)
+const seppNext = (S, p, k = 1) => (p + (S.dir === -1 ? S.n - k : k)) % S.n;
 // Auch bei einer laufenden Siebner-Kette muss die zweitletzte Karte angekündigt werden können.
 const canAnnounceTschau = V => V.g === 'sepp' && V.phase === 'play' && V.turn === V.me && V.hand.length === 2 && V.legal.length > 0;
 function legalSepp(S, h) {
@@ -207,7 +209,7 @@ function drawN(S, p, n) {
 }
 function actSepp(S, p, a) {
   if (S.phase !== 'play' || p !== S.turn) return false;
-  const h = S.hands[p], nx = k => { S.turn = (p + k) % S.n; S.drew = false; S.again = false; };
+  const h = S.hands[p], nx = k => { S.turn = seppNext(S, p, k); S.drew = false; S.again = false; };
   if (a.t === 'card') {
     if (!h.includes(a.c) || !legalSepp(S, h).includes(a.c)) return false;
     const r = rank(a.c); if (r === 5 && h.length > 1 && !(Number.isInteger(a.s) && a.s >= 0 && a.s < 4)) return false;
@@ -216,6 +218,7 @@ function actSepp(S, p, a) {
     if (h.length === 1) { if (a.tschau) S.note = 'tschau'; else { drawN(S, p, 2); S.note = 'vergessen'; } }
     if (r === 5) S.wish = a.s;
     if (r === 1) S.pend += 2;
+    if (r === 4 && S.n > 2) { S.dir = S.dir === -1 ? 1 : -1; S.note ||= 'richtung'; }   // zu zweit ohne Wirkung
     if (r === 8) { S.drew = false; S.again = true; } else nx(r === 2 ? 2 : 1);
     return true;
   }
@@ -233,7 +236,7 @@ function botSepp(S, p) {
   const h = S.hands[p], L = legalSepp(S, h);
   if (!L.length) return S.drew ? { t: 'pass' } : { t: 'draw' };
   const cnt = s => h.filter(c => suit(c) === s && rank(c) !== 5).length;
-  const v = c => (rank(c) === 5 ? -20 : 0) + cnt(suit(c)) + (S.hands[(p + 1) % S.n].length < 3 && [1, 2].includes(rank(c)) ? 8 : 0) + (rank(c) === 8 ? (L.length > 1 ? 3 : -3) : 0) + Math.random();
+  const v = c => (rank(c) === 5 ? -20 : 0) + cnt(suit(c)) + (S.hands[seppNext(S, p)].length < 3 && [1, 2].includes(rank(c)) ? 8 : 0) + (rank(c) === 8 ? (L.length > 1 ? 3 : -3) : 0) + Math.random();
   const c = L.reduce((a, b) => v(b) > v(a) ? b : a);
   return { t: 'card', c, s: [0, 1, 2, 3].reduce((a, b) => cnt(b) > cnt(a) ? b : a), tschau: Math.random() < .93 };
 }
@@ -326,6 +329,6 @@ function viewOf(S, p) {
   if (S.g === 'hose') return viewHose(S, p);
   const V = { g: S.g, phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP ?? -1 };
   if (S.g === 'schieber') Object.assign(V, { target: S.target, mult: S.mult, score: S.score, fore: S.fore, shoved: S.shoved, mode: S.mode, by: S.by ?? -1, table: S.table, lead: S.lead, tw: S.tw ?? -1, played: S.played, won: S.won, rp: S.rp, weisP: S.weisP, stoeckP: S.stoeckP, said: S.said, last: S.last, match: S.match ?? -1, winner: S.winner ?? -1, myWeis: S.weis[p].map(w => ({ n: weisName(w), pts: w.pts })), legal: S.phase === 'play' && S.turn === p ? legal(S.hands[p], S.table, S.mode) : [] });
-  else Object.assign(V, { top: S.pile[S.pile.length - 1], under: S.pile.slice(-4, -1), stock: S.stock.length, wish: S.wish, pend: S.pend, again: S.again, drew: S.drew, wins: S.wins, w: S.w, legal: S.phase === 'play' && S.turn === p ? legalSepp(S, S.hands[p]) : [] });
+  else Object.assign(V, { top: S.pile[S.pile.length - 1], under: S.pile.slice(-4, -1), stock: S.stock.length, wish: S.wish, pend: S.pend, again: S.again, drew: S.drew, wins: S.wins, w: S.w, dir: S.dir === -1 ? -1 : 1, legal: S.phase === 'play' && S.turn === p ? legalSepp(S, S.hands[p]) : [] });
   return V;
 }

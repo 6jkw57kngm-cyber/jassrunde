@@ -91,7 +91,7 @@ const placeOf = i => { const n = V.seats.length, d = (i - V.me + n) % n; return 
 function noteText() {
   const n = V.note; if (!n) return '';
   if (V.g === 'hose') return { klopft: 'Klopft!', tauscht: 'tauscht', alle: 'tauscht alle', bleibt: 'behält' }[n] || '';
-  return n === 'stoeck' ? 'Stöck!' : n === 'tschau' ? 'Tschau!' : n === 'sepp' ? 'Sepp!' : n === 'vergessen' ? 'Tschau vergessen, +2' : n === 'passt' ? 'Weiter' : n.startsWith('zieht') ? `zieht ${n.slice(5)}` : '';
+  return n === 'stoeck' ? 'Stöck!' : n === 'tschau' ? 'Tschau!' : n === 'sepp' ? 'Sepp!' : n === 'vergessen' ? 'Tschau vergessen, +2' : n === 'passt' ? 'Weiter' : n === 'richtung' ? 'Wechsel!' : n.startsWith('zieht') ? `zieht ${n.slice(5)}` : '';
 }
 function prompt() {
   const mine = V.turn === V.me;
@@ -143,6 +143,7 @@ function render() {
   } else {
     if (render.top !== V.top && !(F && F.c === V.top)) born.set('t' + V.round + ':' + V.top, performance.now());
     mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
+    if (V.seats.length > 2) mid += `<div class="dir ${V.dir < 0 ? 'cw' : ''}" role="img" aria-label="Spielrichtung: ${V.dir < 0 ? 'im' : 'gegen den'} Uhrzeigersinn">${DIR_ICON}<small aria-hidden="true">Richtung</small></div>`;
     if (wishFor >= 0) mid += `<div class="panel ask"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
   const lastBtn = sch && V.phase === 'play' && V.last ? '<button class="lastbtn" data-a="last" aria-label="Letzter Stich">Letzter<br>Stich</button>' : '';
@@ -179,6 +180,7 @@ function afterRender(fe) {
   } else if (roundShown) { roundShown = ''; clearTimeout(endTimer); hideSheet(); }
 }
 const XY = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]];
+const DIR_ICON = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';   // gegen den Uhrzeigersinn, .cw spiegelt
 const MENU_BTN = '<button class="menubtn" data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button>';
 
 /* ---------- Hose abe ---------- */
@@ -359,7 +361,7 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <li>Weis: Dreiblatt 20, Vierblatt 50, Fünfblatt 100, danach je 50 mehr. Vier gleiche 100, vier Neuner 150, vier Under 200. Nur das Team mit dem besten Weis schreibt. Bei gleich vielen Punkten gilt eine Folge mehr als vier Gleiche. Das Spiel weist automatisch, auch Stöck (20).</li>
 <li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
 <h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
-<li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
+<li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Banner: Die Richtung wechselt (zu zweit ohne Wirkung). Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
 <li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul>
 <h3>Hose abe</h3><ul>
 <li>Vier Spieler, je drei Karten, drei offen in der Mitte. Der Geber darf zu Beginn sein ganzes Blatt wechseln.</li>

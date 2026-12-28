@@ -30,7 +30,7 @@ function setup() {
     setTimeout: (fn, ms) => { const id = ++seq; timers.set(id, { fn, ms }); return id; },
     clearTimeout: id => timers.delete(id)
   });
-  const E = vm.runInContext(src + '\n;({Host, PID, actSepp, viewOf, canAnnounceTschau, validView})', ctx);
+  const E = vm.runInContext(src + '\n;({Host, PID, newSepp, actSepp, viewOf, canAnnounceTschau, validView})', ctx);
   const host = E.Host({ code: '1234', online: true, opt: { game: 'schieber', mult: false },
     seats: [{ pid: E.PID, name: 'Gastgeber' }], S: null }, v => { lastView = v; }, s => statuses.push(s));
   host.push(); host.open();
@@ -44,7 +44,7 @@ function setup() {
 
 const guestA = 'a'.repeat(24), guestB = 'b'.repeat(24), guestC = 'c'.repeat(24);
 const tokenFor = pid => pid[0].repeat(32);
-const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 4, pid, token, name: pid[0] });
+const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 5, pid, token, name: pid[0] });
 const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schieber');
 
 {
@@ -102,6 +102,23 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   assert.equal(T.hands[0].length, 3, 'Ohne Tschau werden weiterhin zwei Strafkarten gezogen');
   assert.equal(T.note, 'vergessen');
   console.log('Regression OK: Tschau während Siebner-Kette');
+}
+
+{
+  const { E } = setup();
+  // Karte = Farbe*9 + Rang; Rang 1 = Sieben, 2 = Acht, 4 = Banner. Alles Schellen (0–8), damit jede Karte passt.
+  const table = n => ({ g: 'sepp', phase: 'play', turn: 0, n, hands: Array.from({ length: n }, () => [4, 2, 1, 13].slice()), pile: [0],
+    stock: [20, 21, 22, 23, 24, 25], wish: -1, pend: 0, drew: false, again: false, wins: Array(n).fill(0) });   // ohne dir wie ein alter Spielstand
+  const play = (S, c) => assert.ok(E.actSepp(S, S.turn, { t: 'card', c }));
+  const S = table(4);
+  assert.equal(E.viewOf(S, 0).dir, 1);
+  play(S, 4); assert.equal(S.turn, 3, 'Banner dreht die Richtung sofort'); assert.equal(S.note, 'richtung'); assert.equal(E.viewOf(S, 0).dir, -1);
+  play(S, 2); assert.equal(S.turn, 1, 'Acht überspringt in der neuen Richtung');
+  play(S, 1); assert.equal(S.turn, 0, 'Sieben trifft den Nächsten in der neuen Richtung');
+  const B = table(4); play(B, 4); B.hands[3] = [4, 2, 1]; play(B, 4); assert.equal(B.turn, 0, 'zweiter Banner dreht zurück'); assert.equal(B.dir, 1);
+  const Z = table(2); play(Z, 4); assert.equal(Z.turn, 1, 'zu zweit ohne Wirkung'); assert.equal(Z.note, '');
+  for (let i = 0; i < 200; i++) { const N = E.newSepp(3); assert.notEqual(N.pile[0] % 9, 4, 'Banner nie als Startkarte'); assert.equal(N.dir, 1); }
+  console.log('Regression OK: Banner wechselt die Richtung');
 }
 
 {
