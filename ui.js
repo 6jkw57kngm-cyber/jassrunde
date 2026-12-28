@@ -97,11 +97,13 @@ function render() {
   if (F && F.mode === 'drag') return;                                          // Hand nicht unter dem Finger wegziehen
   if (!V) return; if (V.g === 'lobby') { dropFlyer(); hideSheet(); return lobby(); }
   const H = app.clientHeight, W = Math.min(innerWidth, 760), n = V.hand.length, avail = W - 20, sch = V.g === 'schieber', mine = V.turn === V.me, us = V.me % 2;
-  let cw = Math.max(46, Math.min(W * .245, H * .165, 118));
+  let cw = Math.max(46, Math.min(W * .26, H * .165, 118));
   const tall = 8 * 44 + cw > avail && H > 500;                                  // neun Karten passen nicht in eine Reihe
   if (tall) cw = Math.max(46, Math.min(cw, H * .14));
   const rows = tall && (n - 1) * 44 + cw > avail ? 2 : 1, per = Math.ceil(n / rows), tw = Math.max(44, Math.min(W * .23, H * (tall ? .118 : .125), 150));
   const step = per > 1 ? Math.max(44, Math.min(cw + 6, (avail - cw) / (per - 1))) : cw, longHand = (per - 1) * step + cw > avail;
+  // Menüknopf: oben rechts auf dem Tisch; wo es dort eng wird (Querformat, kleine Geräte mit offener Wahl) in der Zeile unter dem Tisch
+  const inAct = H < 500 || H < 620 && (sch ? V.phase === 'trump' && mine : wishFor >= 0), menuBtn = '<button class="menubtn" data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button>';
   const nt = noteText(), scroll = $('.hand')?.scrollLeft || 0;
   const pl = V.seats.map((s, i) => { const p = placeOf(i), note = nt && V.noteP === i ? `<div class="bubble">${esc(nt)}</div>` : ''; if (!p) return note ? `<div class="pl p0">${note}</div>` : '';
     const backs = `<div class="backs" aria-hidden="true">${backSVG.repeat(Math.min(V.counts[i], sch ? 9 : 7))}</div>`;
@@ -131,13 +133,13 @@ function render() {
   const dealing = !calm.matches && age('d' + hk) < 1200;
   const card = (c, k) => { const no = mine && V.phase === 'play' && !V.legal.includes(c); return `<button data-a="card" data-i="${c}" aria-pressed="${sel === c}" aria-disabled="${no}" aria-label="${esc(cardName(c))}${no ? ', jetzt nicht erlaubt' : ''}" class="${no ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`; };
   const hand = [0, 1].slice(0, rows).map(r => `<div class="row">${V.hand.slice(r * per, (r + 1) * per).map((c, k) => card(c, r * per + k)).join('')}</div>`).join('');
-  app.innerHTML = `<div class="game ${sch ? 'sch' : ''}" style="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div><button data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button></div>
-  <div class="table">${pl}${mid}</div><div class="act"><p>${prompt()}</p>${btn}</div>
+  app.innerHTML = `<div class="game ${sch ? 'sch' : ''}" style="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div></div>
+  <div class="table">${inAct ? '' : menuBtn}${pl}${mid}</div><div class="act">${inAct ? menuBtn : ''}<p>${prompt()}</p>${btn}</div>
    <div class="hand ${longHand ? 'long' : ''} ${tall ? 'tall' : ''} ${mine && V.phase === 'play' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${hand}</div></div>`;
   for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
   $('.hand').scrollLeft = scroll; dealt = hk; if (mine) $('.act p').classList.add('mine'); placeFlyer();
   animate(hk, taken);
-  if (fe && fe.a) ($(`#app [data-a="${fe.a}"]${fe.i ? `[data-i="${fe.i}"]` : ''}`) || $('.hand button') || $('.bar button'))?.focus({ preventScroll: true });
+  if (fe && fe.a) ($(`#app [data-a="${fe.a}"]${fe.i ? `[data-i="${fe.i}"]` : ''}`) || $('.hand button') || $('.menubtn'))?.focus({ preventScroll: true });
   speak();
   const rk = V.g + V.round + V.phase;
   if (V.phase === 'round' || V.phase === 'game') {
@@ -224,7 +226,7 @@ function showSheet(h, lock = false) {
   if (fresh) sy.set(innerHeight * .9); else sy.step(sy.x); sy.to(0, { resp: .38 }); sheet.firstElementChild.focus({ preventScroll: true });
 }
 function hideSheet(vel) {
-  confirmLeave = false; if (!sheetOpen) return; const back = sheet.contains(document.activeElement); app.inert = false; if (back) (returnFocus?.isConnected ? returnFocus : $('.bar button') || app.querySelector('button'))?.focus({ preventScroll: true }); returnFocus = null; sheetOpen = sheetLock = false; sheet.classList.add('out');
+  confirmLeave = false; if (!sheetOpen) return; const back = sheet.contains(document.activeElement); app.inert = false; if (back) (returnFocus?.isConnected ? returnFocus : $('.menubtn') || app.querySelector('button'))?.focus({ preventScroll: true }); returnFocus = null; sheetOpen = sheetLock = false; sheet.classList.add('out');
   sy.to(innerHeight, { resp: .35, vel: typeof vel === 'number' ? vel : undefined, done: () => { sheet.hidden = true; sheet.innerHTML = ''; } });
 }
 sheet.addEventListener('pointerdown', e => {                                    // Dialog am oberen Rand greifen und wegziehen
@@ -383,6 +385,8 @@ function safeTop() {
   const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)'; document.body.append(p); const h = p.offsetHeight; p.remove();
   const app = navigator.standalone === true, notch = /iPhone/.test(navigator.userAgent) && Math.max(screen.width, screen.height) >= 812 && innerHeight > innerWidth;
   document.documentElement.style.setProperty('--top', app && notch && h < 20 ? '59px' : 'env(safe-area-inset-top, 0px)');
+  const gap = screen.height - innerHeight, short = app && notch && gap > 30 && gap < 90;
+  document.documentElement.style.setProperty('--bottom', short ? '6px' : 'max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px))');
 }
 safeTop(); addEventListener('resize', () => { safeTop(); settle(); }); addEventListener('pageshow', () => setTimeout(safeTop, 300));
 document.addEventListener('focusout', () => setTimeout(settle, 60)); if (window.visualViewport) visualViewport.addEventListener('resize', settle);
