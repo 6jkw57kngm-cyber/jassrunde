@@ -16,7 +16,7 @@ const PIP = [
 const pip = (s,x,y,k,face=false,angle=0) => `<g${face?' data-face-pip="true"':''} transform="translate(${x} ${y}) rotate(${angle}) scale(${k})">${PIP[s]}</g>`;
 const suitIcon = (s,z=22) => s<4
   ? `<svg class="si" width="${z}" height="${z}" viewBox="-21 -21 42 42" aria-hidden="true">${PIP[s]}</svg>`
-  : `<svg class="si" width="${z}" height="${z}" viewBox="-21 -21 42 42" aria-hidden="true"><path transform="rotate(${s===5?180:0})" d="M0-17L14 0H6V16H-6V0H-14Z" fill="#f6e7b4" stroke="#1c2733" stroke-width="1.8"/></svg>`;
+  : `<svg class="si" width="${z}" height="${z}" viewBox="-21 -21 42 42" aria-hidden="true"><path transform="rotate(${s===4?180:0})" d="M0-17L14 0H6V16H-6V0H-14Z" fill="#f6e7b4" stroke="#1c2733" stroke-width="1.8"/></svg>`;
 const IDX = ['6','7','8','9','B','U','O','K','A'];
 const EDGE = `<rect x=".8" y=".8" width="98.4" height="154.4" rx="7.5" fill="${CREAM}" stroke="#d9ccba" stroke-width="1.1"/>`;
 const NUM_LAYOUT = [
