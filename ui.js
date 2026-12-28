@@ -10,14 +10,17 @@ const awake = async () => { try { if (V && V.g !== 'lobby' && !document.hidden) 
 document.addEventListener('visibilitychange', awake);
 
 /* ---------- Start ---------- */
+const GAME_LIST = [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp'], ['hose', 'Hose abe']];
+const gameName = g => GAME_LIST.find(([x]) => x === g)?.[1];
+const lastGame = () => gameName(store.get('game')) ? store.get('game') : 'schieber';
 function home(join = '') {
   dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); pendingJoin = ''; pendingStart = null; host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
   app.innerHTML = `<div class="page start"><header><h1>Jassrunde</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
-  <p class="soft lead">Schieber, Tschau Sepp und Hose abe, allein oder zusammen im gleichen WLAN.</p>
   <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[[7, -18], [17, -6], [23, 6], [32, 18]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div></div>
-  <div class="col actions"><label>Dein Name<input id="name" maxlength="14" autocomplete="off" enterkeyhint="done" value="${esc(store.get('name') || '')}"></label>
-  ${h && h.S ? '<button class="main" data-a="resume">Letzte Runde weiterspielen</button>' : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
-  ${join ? '' : '<div class="two"><button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button></div>'}
+  <div class="col actions">${h && h.S ? `<button class="main" data-a="resume">${gameName(h.S.g) || 'Letzte Runde'} weiterspielen</button>` : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
+  ${join ? '' : `<div class="seg games" role="group" aria-label="Spiel wählen">${GAME_LIST.map(([x, l]) => `<button data-a="game" data-v="${x}" aria-pressed="${x === lastGame()}">${l}</button>`).join('')}</div>`}
+  <label>Dein Name<input id="name" maxlength="14" autocomplete="off" enterkeyhint="done" value="${esc(store.get('name') || '')}"></label>
+  ${join ? '' : '<div class="two"><button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button></div><p class="soft other">Oder bei jemandem mitspielen</p>'}
   <div class="two" style="grid-template-columns:1fr auto"><input id="code" inputmode="numeric" maxlength="6" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off" value="${esc(join)}"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
   ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : ''}</div></div>`;
 }
@@ -39,7 +42,9 @@ function status(s, x) {
 const connecting = () => app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>Verbinde mit Tisch</p><div class="code">${esc(pendingJoin)}</div><p class="soft">${st === 'pending' ? 'Warte auf die Freigabe durch den Gastgeber.' : 'Beide Geräte brauchen Internet für den Verbindungsaufbau.'}</p><button data-a="quit">Abbrechen</button></div></div>`;
 function startHost(online, saved) {
   const n = myName(); // Ein gespeicherter Gast-Zugang bleibt unabhängig vom eigenen Spiel erhalten.
-  host = Host(saved || { code: '', online, opt: { game: 'schieber', mult: false }, seats: [{ pid: PID, name: n }], S: null }, onView, status); host.push(); if (host.H.online) host.open(); awake();
+  host = Host(saved || { code: '', online, opt: { game: lastGame(), mult: false }, seats: [{ pid: PID, name: n }], S: null }, onView, status); host.push();
+  if (!saved && !online && host.H.opt.game === 'sepp') { host.addBot(); host.addBot(); }   // allein: zwei Gegner; am Tisch kommen zuerst die Gäste
+  if (host.H.online) host.open(); awake();
 }
 function startClient(code) { const n = myName(); pendingJoin = code; st = 'wait'; V = null; client = Client(code, n, onView, status); connecting(); awake(); }
 function onView(v) {
@@ -72,7 +77,7 @@ function lobby() {
   const n = V.requests?.length || 0, parts = ['.scroll', '.setup', '.seats'], at = parts.map(q => n > openRequests ? 0 : $('.lobby ' + q)?.scrollTop || 0); openRequests = n;
   app.innerHTML = `<div class="page lobby"><div class="scroll"><div class="setup">${head}
   ${V.host ? requestPanel() : ''}
-  ${seg('game', V.opt.game, [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp'], ['hose', 'Hose abe']])}
+  ${seg('game', V.opt.game, GAME_LIST)}
   ${sch ? seg('mult', V.opt.mult, [[false, 'Alles einfach', 'bis 1000 Punkte'], [true, 'Mit Faktoren', 'bis 2500 Punkte']]) : ''}</div>
   <div class="col seats">${sch ? `<p class="team">Team 1</p>${row(0)}${row(2)}<p class="team">Team 2</p>${row(1)}${row(3)}` : V.seats.map((_, i) => row(i)).join('')}
   ${V.host && sch ? `<p class="soft">${swapSel < 0 ? 'Teams ändern: «Tauschen» bei zwei Spielern.' : 'Jetzt den zweiten Spieler wählen.'}</p>` : ''}
@@ -459,7 +464,8 @@ const A = {
   approve: d => { if (sheetOpen) hideSheet(); host?.approve(+d.i); },
   deny: d => { if (sheetOpen) hideSheet(); host?.deny(+d.i); },
   rules: () => showSheet(RULES), close: hideSheet, menu, 'ask-end': askEnd,
-  opt: d => { swapSel = -1; host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
+  game: d => { store.set('game', d.v); document.querySelectorAll('.games button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); },
+  opt: d => { swapSel = -1; if (d.k === 'game') store.set('game', d.v); host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
   swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
   async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Jasstisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Jassrunde', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },
   start: () => { hideSheet(); host.start(); }, next: () => { hideSheet(); host.next(); }, lobby: () => { hideSheet(); host.lobby(); },
