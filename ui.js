@@ -63,15 +63,22 @@ const requestPanel = () => V?.requests?.length ? `<div class="request-panel"><h3
 function requestSheet() { showSheet(`<h2>Beitrittsanfragen</h2>${joinRequests() || '<p>Keine offenen Anfragen.</p>'}<button class="main" data-a="close">Schliessen</button>`); }
 
 const seg = (k, v, list) => `<div class="seg">${list.map(([x, l, s]) => `<button data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${String(v) === String(x)}" ${V.host ? '' : 'disabled'}>${l}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
+let openRequests = 0;
 function lobby() {
-  const sch = V.opt.game === 'schieber', row = i => { const s = V.seats[i]; return `<div class="seat ${swapSel === i ? 'sel' : ''}"><span>${esc(s.name)}${i === V.seat ? ' (du)' : s.bot ? ' <small class="soft">Computer</small>' : ''}${s.off ? ' <small class="soft">getrennt</small>' : ''}</span>${V.host && sch ? `<button data-a="swap" data-i="${i}">${swapSel === i ? 'Gewählt' : 'Tauschen'}</button>` : ''}${V.host && i !== V.seat && !(sch && s.bot) ? `<button data-a="kick" data-i="${i}" aria-label="${esc(s.name)} entfernen">Weg</button>` : ''}</div>`; };
-  app.innerHTML = `<div class="page">${V.online ? `<div class="slate card col" style="text-align:center"><p class="soft">Tischnummer</p><div class="code">${esc(V.code || '····')}</div><p class="soft">${st === 'ok' ? 'Tischnummer nur mit deinen Mitspielern teilen. Neue Gäste benötigen deine Freigabe.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : st === 'code-conflict' ? 'Tischnummer belegt. Bitte den Tisch verlassen und neu eröffnen.' : 'Verbinde …'}</p>${V.host ? '<button data-a="share">Einladung teilen</button>' : ''}</div>` : '<h1>Dein Tisch</h1>'}
+  const sch = V.opt.game === 'schieber', row = i => { const s = V.seats[i]; return `<div class="seat ${swapSel === i ? 'sel' : ''}"><span>${esc(s.name)}${i === V.seat ? ' (du)' : s.bot ? ' <small class="soft">Computer</small>' : ''}${s.off ? ' <small class="soft">getrennt</small>' : ''}</span>${V.host && sch ? `<button data-a="swap" data-i="${i}">${swapSel === i ? 'Gewählt' : 'Tauschen'}</button>` : ''}${V.host && i !== V.seat && !(sch && s.bot) ? `<button data-a="kick" data-i="${i}" aria-label="${esc(s.name)} entfernen">Entfernen</button>` : ''}</div>`; };
+  const note = st === 'ok' ? (V.host ? 'Nur mit Mitspielern teilen. Neue Gäste brauchen deine Freigabe.' : 'Du sitzt am Tisch.') : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : st === 'code-conflict' ? 'Tischnummer belegt. Bitte den Tisch verlassen und neu eröffnen.' : 'Verbinde …';
+  const head = V.online ? `<div class="slate tisch"><div><p class="soft">Tischnummer</p><div class="code">${esc(V.code || '····')}</div></div>${V.host ? '<button data-a="share" aria-label="Einladung teilen">Teilen</button>' : ''}<p class="soft">${note}</p></div>` : '<h1>Dein Tisch</h1>';
+  // Listen nicht an den Anfang springen lassen, ausser es ist eine neue Beitrittsanfrage da
+  const n = V.requests?.length || 0, parts = ['.scroll', '.setup', '.seats'], at = parts.map(q => n > openRequests ? 0 : $('.lobby ' + q)?.scrollTop || 0); openRequests = n;
+  app.innerHTML = `<div class="page lobby"><div class="scroll"><div class="setup">${head}
   ${V.host ? requestPanel() : ''}
   ${seg('game', V.opt.game, [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp']])}
-  ${sch ? seg('mult', V.opt.mult, [[false, 'Alles einfach', 'bis 1000 Punkte'], [true, 'Mit Faktoren', 'bis 2500 Punkte']]) : ''}
-  <div class="col">${sch ? `<p class="team">Team 1</p>${row(0)}${row(2)}<p class="team">Team 2</p>${row(1)}${row(3)}` : V.seats.map((_, i) => row(i)).join('')}
-  ${!sch && V.host && V.seats.length < 4 ? '<button data-a="bot">Computer dazunehmen</button>' : ''}</div>
-  <div class="col end">${V.host ? (V.requests?.length ? '<button class="main" disabled>Offene Anfragen zuerst bearbeiten</button>' : '<button class="main" data-a="start">Karten geben</button>') : '<p class="soft">Der Gastgeber startet das Spiel.</p>'}<button class="ghost" data-a="quit">Tisch verlassen</button></div></div>`;
+  ${sch ? seg('mult', V.opt.mult, [[false, 'Alles einfach', 'bis 1000 Punkte'], [true, 'Mit Faktoren', 'bis 2500 Punkte']]) : ''}</div>
+  <div class="col seats">${sch ? `<p class="team">Team 1</p>${row(0)}${row(2)}<p class="team">Team 2</p>${row(1)}${row(3)}` : V.seats.map((_, i) => row(i)).join('')}
+  ${V.host && sch ? `<p class="soft">${swapSel < 0 ? 'Teams ändern: «Tauschen» bei zwei Spielern.' : 'Jetzt den zweiten Spieler wählen.'}</p>` : ''}
+  ${!sch && V.host && V.seats.length < 4 ? '<button data-a="bot">Computer dazunehmen</button>' : ''}</div></div>
+  <div class="col end">${V.host ? (n ? '<button class="main" disabled>Offene Anfragen zuerst bearbeiten</button>' : '<button class="main" data-a="start">Karten geben</button>') : '<p class="soft">Der Gastgeber startet das Spiel.</p>'}<button class="ghost" data-a="quit">Tisch verlassen</button></div></div>`;
+  parts.forEach((q, k) => { const e = $('.lobby ' + q); if (e) e.scrollTop = at[k]; });
 }
 
 /* ---------- Spieltisch ---------- */
@@ -89,7 +96,7 @@ function prompt() {
   if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
   if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
   if (wishFor >= 0) return 'Welche Farbe wünschst du?';
-  if (sel >= 0) return 'Nochmals tippen oder hochziehen';
+  if (sel >= 0) return V.g === 'sepp' ? 'Nochmals tippen' : 'Nochmals tippen oder hochziehen';
   if (V.g === 'sepp') return V.pend ? (V.legal.length ? `7 legen oder ${V.pend} ziehen` : `Du musst ${V.pend} ziehen`) : V.again ? 'Ass: Du legst nochmals' : V.legal.length ? 'Du bist dran' : 'Keine passende Karte';
   return V.table.length ? 'Du bist dran' : 'Du spielst aus';
 }
@@ -115,14 +122,14 @@ function render() {
       if (k === V.table.length - 1 && key !== lastTable && !(F && F.c === c)) born.set('t' + V.round + ':' + c, performance.now());
       return `<div data-c="${c}" data-s="${s}" role="img" aria-label="${esc(nm(s))}: ${cardName(c)}" class="tc ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
     if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
-    if (V.said) mid += `<div class="said">${V.said.map(w => `<p><b>${esc(nm(w.p))}:</b> ${esc(w.n)}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div>`).join('')}</div>`;
   } else {
     if (render.top !== V.top && !(F && F.c === V.top)) born.set('t' + V.round + ':' + V.top, performance.now());
     mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish">${suitIcon(V.wish, 40)}Wunsch</div>` : ''}`; render.top = V.top;
-    if (wishFor >= 0) mid += `<div class="panel"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
+    if (wishFor >= 0) mid += `<div class="panel ask"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
-  const btn = (sch ? `${V.phase === 'play' && V.last ? '<button data-a="last">Letzter Stich</button>' : ''}${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
-    : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`) + (sel >= 0 && canPlay(sel) ? selectedPlayButton() : '') + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
+  const lastBtn = sch && V.phase === 'play' && V.last ? '<button class="lastbtn" data-a="last" aria-label="Letzter Stich">Letzter<br>Stich</button>' : '';
+  const btn = (sch ? `${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
+    : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`) + (sel >= 0 && wishFor < 0 && canPlay(sel) ? selectedPlayButton() : '') + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
   const tricks = t => V.mode >= 0 ? `<small>${V.won[t]} ${V.won[t] === 1 ? 'Stich' : 'Stiche'}</small>` : '';
   const score = sch ? `<div>Wir<b data-t="${us}">${V.score[us]}</b>${tricks(us)}</div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b data-t="${1 - us}">${V.score[1 - us]}</b>${tricks(1 - us)}</div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -133,9 +140,10 @@ function render() {
   const dealing = !calm.matches && age('d' + hk) < 1200;
   const card = (c, k) => { const no = mine && V.phase === 'play' && !V.legal.includes(c); return `<button data-a="card" data-i="${c}" aria-pressed="${sel === c}" aria-disabled="${no}" aria-label="${esc(cardName(c))}${no ? ', jetzt nicht erlaubt' : ''}" class="${no ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`; };
   const hand = [0, 1].slice(0, rows).map(r => `<div class="row">${V.hand.slice(r * per, (r + 1) * per).map((c, k) => card(c, r * per + k)).join('')}</div>`).join('');
+  const said = sch && V.said ? `<div class="said">${V.said.map(w => `<div><p><b>${esc(nm(w.p))}:</b> ${esc(w.n)}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div></div>`).join('')}</div>` : '';
   app.innerHTML = `<div class="game ${sch ? 'sch' : ''}" style="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div></div>
-  <div class="table">${inAct ? '' : menuBtn}${pl}${mid}</div><div class="act">${inAct ? menuBtn : ''}<p>${prompt()}</p>${btn}</div>
-   <div class="hand ${longHand ? 'long' : ''} ${tall ? 'tall' : ''} ${mine && V.phase === 'play' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${hand}</div></div>`;
+  <div class="table">${inAct ? '' : menuBtn}${lastBtn}${pl}${mid}</div><div class="act">${inAct ? menuBtn : ''}<p>${prompt()}</p>${btn}</div>
+   <div class="hand ${longHand ? 'long' : ''} ${tall ? 'tall' : ''} ${mine && V.phase === 'play' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${hand}</div>${said}</div>`;
   for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
   $('.hand').scrollLeft = scroll; dealt = hk; if (mine) $('.act p').classList.add('mine'); placeFlyer();
   animate(hk, taken);
@@ -245,9 +253,9 @@ function ending() {
   if (V.g === 'sepp') return showSheet(`<h2>${V.w === V.me ? 'Sepp! Du hast gewonnen' : `${esc(nm(V.w))} hat gewonnen`}</h2><table>${V.seats.map((s, i) => `<tr class="w"><td>${esc(nm(i))}</td><td>${V.wins[i]} ${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</td></tr>`).join('')}</table>${go('Nächste Runde')}`, true);
   const u = V.me % 2, f = V.mult ? FACTOR[V.mode] : 1, r = (l, a) => a[0] || a[1] ? `<tr><td>${l}</td><td>${a[u]}</td><td>${a[1 - u]}</td></tr>` : '', sum = [0, 1].map(t => (V.rp[t] + V.weisP[t] + V.stoeckP[t]) * f);
   const t = V.phase === 'game' ? (V.winner === u ? 'Gewonnen!' : 'Die anderen gewinnen') : V.match >= 0 ? (V.match === u ? 'Match für euch!' : 'Match für die anderen') : sum[u] > sum[1 - u] ? 'Runde für euch' : sum[u] < sum[1 - u] ? 'Runde für die anderen' : 'Gleichstand';
-  showSheet(`<h2>${t}</h2><table><tr><th></th><th>Wir</th><th>Die anderen</th></tr>${r(V.match >= 0 ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}${f > 1 ? `<tr><td>Zählt ${f}-fach</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr>` : ''}<tr><td>Total</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`, true);
+  showSheet(`<h2>${t}</h2><table><tr><td></td><th>Wir</th><th>Die anderen</th></tr>${r(V.match >= 0 ? 'Stiche mit Match' : 'Stiche', V.rp)}${r('Weis', V.weisP)}${r('Stöck', V.stoeckP)}<tr class="sum"><td>Diese Runde${f > 1 ? ` (${f}-fach)` : ''}</td><td>${sum[u]}</td><td>${sum[1 - u]}</td></tr><tr><td>Gesamt</td><td>${V.score[u]}</td><td>${V.score[1 - u]}</td></tr></table><p class="soft">Gespielt wird bis ${V.target} Punkte.</p>${go(V.phase === 'game' ? 'Neue Partie' : 'Nächste Runde')}${V.host && V.phase === 'game' ? '<button data-a="lobby">Zurück zum Tisch</button>' : ''}`, true);
 }
-const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
+const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region" aria-label="Regeltext"><h3>Schieber</h3><ul>
 <li>Vier Spieler, zwei Teams. In der ersten Runde beginnt, wer die Rosen-7 hat.</li>
 <li>Vorhand bestimmt Trumpf, Obenabe oder Undenufe, oder schiebt zum Partner. Ausspielen tut immer die Vorhand.</li>
 <li>Farbe angeben oder trumpfen. Untertrumpfen ist verboten, ausser du hast nur noch Trumpf. Den Trumpf-Under musst du nie angeben.</li>
@@ -256,8 +264,10 @@ const RULES = `<h2>Spielregeln</h2><h3>Schieber</h3><ul>
 <li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
 <h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
 <li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
-<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><p class="soft">Kartenbilder: Swiss Minimal Edition: eigenständige Deutschschweizer SVG-Karten mit reduzierten Farbzeichen und vektorisierten Hoffiguren.</p><button class="main" data-a="close">Schliessen</button>`;
-const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="lobby">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
+<li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul><p class="soft">Kartenbilder: Swiss Minimal Edition: eigenständige Deutschschweizer SVG-Karten mit reduzierten Farbzeichen und vektorisierten Hoffiguren.</p></div><button class="main" data-a="close">Schliessen</button>`;
+const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="ask-end">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost ${confirmLeave ? 'warn' : ''}" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
+
+const askEnd = () => showSheet(`<h2>Spiel beenden?</h2><p>Die laufende Partie und ihr Punktestand gehen verloren${V.online ? ', für alle am Tisch' : ''}.</p><button class="main" data-a="close">Weiterspielen</button><button class="ghost warn" data-a="lobby">Spiel beenden</button>`);
 
 /* ---------- Eingaben ---------- */
 const canPlay = c => V.phase === 'play' && V.turn === V.me && V.legal.includes(c);
@@ -353,7 +363,7 @@ const A = {
   requests: requestSheet,
   approve: d => { if (sheetOpen) hideSheet(); host?.approve(+d.i); },
   deny: d => { if (sheetOpen) hideSheet(); host?.deny(+d.i); },
-  rules: () => showSheet(RULES), close: hideSheet, menu,
+  rules: () => showSheet(RULES), close: hideSheet, menu, 'ask-end': askEnd,
   opt: d => { swapSel = -1; host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
   swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
   async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Jasstisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Jassrunde', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },

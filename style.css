@@ -22,7 +22,7 @@ svg{display:block}.si{display:inline-block;vertical-align:-5px;flex:none}
 .card{padding:14px}.seat{display:flex;align-items:center;gap:10px;min-height:52px;width:100%;background:#0d403b;text-align:left;border:2px solid transparent;border-radius:14px;padding:0 6px 0 14px}
 .seat.sel{border-color:var(--gold)}.seat span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat button{background:none;padding:0 12px;color:var(--soft)}.team{font-size:14px;font-weight:700;color:var(--soft);margin-top:4px}
 /* Spiel */
-.game{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;max-width:760px;margin:auto}
+.game{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;max-width:760px;margin:auto}
 .bar{display:flex;gap:8px;padding:8px 10px 0;align-items:center}
 .score{flex:1;display:flex;justify-content:space-around;align-items:center;gap:6px;padding:5px 8px;min-height:50px;border-width:4px}
 .score div{text-align:center;line-height:1.1;font-size:13px;color:#cfd6d4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.score b{display:block;font-size:23px;color:#fff;font-variant-numeric:tabular-nums}.score .t{display:flex;flex-direction:column;align-items:center;gap:1px}
@@ -38,8 +38,9 @@ svg{display:block}.si{display:inline-block;vertical-align:-5px;flex:none}
 .tc.win{filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 9px var(--gold));z-index:1}
 .panel{position:absolute;inset:auto 10px 6px;margin:auto;max-width:440px;background:var(--mat2);border:2px solid var(--line);border-radius:18px;padding:12px;z-index:5;display:grid;gap:8px}
 .panel strong{font-size:17px}.modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.modes button{display:flex;align-items:center;gap:8px;padding:0 10px;min-height:48px;text-align:left}.modes small{margin-left:auto;color:var(--soft)}
-.said{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:var(--ink);color:var(--dark);border-radius:16px;padding:12px 16px;width:min(320px,88%);display:grid;gap:8px;box-shadow:0 8px 24px #0008}.said div{display:flex;gap:2px}.said div > svg[data-f]{width:32px}
-.act{display:flex;gap:8px;align-items:center;padding:6px 10px;min-height:56px}.act p{flex:1;font-weight:700;line-height:1.2}.act button{padding:0 13px;font-size:15px}
+.said{position:absolute;left:10px;right:10px;bottom:8px;max-width:520px;max-height:calc(100% - 16px);margin:0 auto;overflow-y:auto;z-index:6;background:rgb(255 250 240/.95);color:var(--dark);border-radius:18px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-content:start;font-size:13px;line-height:1.25;box-shadow:0 8px 24px #0008;animation:rise .4s var(--spring)}
+.said p{margin-bottom:4px}.said div div{display:flex;gap:2px}.said svg[data-f]{width:28px;height:auto}
+.act{display:flex;gap:6px;align-items:center;padding:6px 10px;min-height:56px}.act p{flex:1;font-weight:700;line-height:1.2}.act button{padding:0 13px;font-size:15px}
 .act .tschau[aria-pressed=true]{background:var(--gold);color:var(--dark)}
 .hand{display:flex;padding:14px 10px 4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.hand::before,.hand::after{content:"";margin:auto}
 .hand button{flex:none;width:var(--cw);padding:0;min-height:0;background:none;border-radius:8px;transition:transform .12s;filter:drop-shadow(-2px 1px 2px #0005)}
@@ -71,8 +72,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
  linear-gradient(#12544d,#0a3531)}
 /* Glas: farbloser Hauch plus drei Lichtkanten. Kein Glas auf Glas. */
 :root{--rim:inset 0 1px 0 rgb(255 255 255/.5),inset 0 0 0 1px rgb(255 255 255/.12),inset 0 -1px 0 rgb(255 255 255/.07);--tint:linear-gradient(rgb(255 255 255/.13),rgb(190 200 196/.07));--spring:cubic-bezier(.16,1,.3,1)}
-.page>.col>button:not(.main,.ghost),.page .two>button:not(.main),.start header button,.modes button,.menubtn,.act button,.panel>button,.seg,.seat,.pl span,input{background:var(--tint);border:0;box-shadow:var(--rim),0 6px 18px rgb(0 0 0/.18);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
-.page>.col>button,.modes button,.panel>button{min-height:52px;border-radius:18px;font-size:17px}
+.page .col>button:not(.main,.ghost),.page .two>button:not(.main),.start header button,.modes button,.menubtn,.lastbtn,.tisch button,.act button,.panel>button,.seg,.seat,.pl span,input{background:var(--tint);border:0;box-shadow:var(--rim),0 6px 18px rgb(0 0 0/.18);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
+.page .col>button,.modes button,.panel>button{min-height:52px;border-radius:18px;font-size:17px}
 .pl span,.act button{border-radius:99px;text-shadow:0 1px 2px rgb(0 0 0/.35)}.menubtn{border-radius:50%}
 button.main,.act button.main{background:linear-gradient(#ffcf4d,#eeaa12);color:var(--dark);text-shadow:none;box-shadow:inset 0 1px 0 rgb(255 255 255/.75),inset 0 0 0 1px rgb(255 255 255/.18),0 8px 20px rgb(0 0 0/.26)}
 input{border-radius:16px;min-height:52px}.seg{border-radius:18px}.seg button{border-radius:14px}.seg [aria-pressed=true]{box-shadow:0 2px 8px rgb(0 0 0/.25)}
@@ -90,16 +91,14 @@ h1{letter-spacing:-.03em;text-shadow:0 2px 10px rgb(0 0 0/.25)}h2{letter-spacing
 .hand{touch-action:none}.hand button{touch-action:none;transition:transform .32s var(--spring)}.hand.long,.hand.long button{touch-action:pan-x}
 .hand button:active{transform:translateY(-6px);transition-duration:.08s}.hand button.sel,.hand button.sel:active{transform:translateY(-13px)}
 .flyer{position:fixed;left:0;top:0;z-index:15;cursor:grabbing;touch-action:none;filter:drop-shadow(0 12px 14px rgb(0 0 0/.4));will-change:transform}
-.said{background:rgb(255 250 240/.93);animation:rise .4s var(--spring);transform-origin:50% 50%;translate:-50% -50%;transform:none}
 /* Dialog: dickeres, dunkel getöntes Glas, damit Text immer lesbar bleibt */
 #sheet{--p:0;background:rgb(3 20 18/calc(.5*var(--p)))}#sheet.out{pointer-events:none}
-.box{background:linear-gradient(rgb(8 44 40/.72),rgb(6 34 31/.8));box-shadow:var(--rim),0 -10px 50px rgb(0 0 0/.4);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);border-radius:30px 30px 0 0;padding-top:6px;outline:0}
-.box::after{content:"";position:absolute;left:0;right:0;top:100%;height:120px;background:rgb(6 34 31)}
+.box{background:linear-gradient(rgb(8 44 40/.72),rgb(6 34 31/.8));box-shadow:var(--rim),0 -10px 50px rgb(0 0 0/.4),0 120px 0 rgb(6 34 31);overscroll-behavior:contain;-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);border-radius:30px 30px 0 0;padding-top:6px;outline:0}
 .box h2{touch-action:none;cursor:grab;margin:0 0 4px}.grab{height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}.grab::before{content:"";width:40px;height:5px;border-radius:9px;background:rgb(255 255 255/.45)}
 .box td,.box th{border-color:rgb(255 255 255/.14)}.box button:not(.main){font-weight:600}
-@media(min-height:700px) and (min-width:620px){.box{border-radius:30px}.box::after{display:none}}
+@media(min-height:700px) and (min-width:620px){.box{border-radius:30px;box-shadow:var(--rim),0 -10px 50px rgb(0 0 0/.4)}}
 #toast{border-radius:99px;box-shadow:0 8px 24px rgb(0 0 0/.35);scale:.94;transition:opacity .25s,scale .35s var(--spring)}#toast.on{scale:1}
-@media(prefers-reduced-transparency:reduce){.start header button,.page>.col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.menubtn,.act button:not(.main),.panel>button:not(.main),.seg,.seat,.pl:not(.on) span,input{background:#1d655d;-webkit-backdrop-filter:none;backdrop-filter:none}.box{background:#0a3632;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){.start header button,.page .col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.menubtn,.lastbtn,.tisch button,.act button:not(.main),.panel>button:not(.main),.seg,.seat,.pl:not(.on) span,input{background:#1d655d;-webkit-backdrop-filter:none;backdrop-filter:none}.box{background:#0a3632;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-contrast:more){button:not(.main),input,.seat{outline:2px solid #fff8e6;outline-offset:-2px}.box{background:#062a27}}
 .table:has(.panel) :is(.p1,.p3){visibility:hidden}
 /* Mindestens 16px: sonst zoomt iOS beim Antippen in die Seite hinein und bleibt vergrössert */
@@ -118,7 +117,7 @@ input,label input{font-size:17px}
 .hand button > svg[data-f]{display:block;width:var(--cw);max-width:none;height:calc(var(--cw) * 1.56);pointer-events:none}
 .hand button:focus-visible{outline:3px solid var(--gold);outline-offset:-2px}
 .hand.long{padding-bottom:12px;scrollbar-width:thin;scrollbar-color:rgb(255 248 230/.55) transparent;overscroll-behavior-x:contain}
-.act{flex-wrap:wrap}.act p{min-width:min(105px,100%)}.act button[data-a="play-selected"]{color:var(--dark);background:var(--gold);text-shadow:none}
+.act{flex-wrap:wrap}.act p{min-width:min(84px,100%)}.act button[data-a="play-selected"]{color:var(--dark);background:var(--gold);text-shadow:none}
 .request-panel{display:grid;gap:10px;padding:12px;background:#0a3632;border:1px solid var(--line);border-radius:16px}
 .request-panel h3{font-size:16px;margin:0}
 .join-request{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0}
@@ -201,3 +200,46 @@ input,label input{font-size:17px}
 @media(max-height:620px){.table .menubtn{top:2px;right:8px;width:44px;height:44px}}
 /* Stich: die oberste Karte nicht unter das Namensschild schieben, solange unten noch Platz ist */
 .sch .table .tc{top:max(51%,min(calc(var(--tw)*1.555 + 46px),calc(100% - var(--tw)*1.555 - 2px)))}
+
+/* «Letzter Stich»: fester Platz oben links, damit die Knopfzeile nie umbricht */
+.lastbtn{position:absolute;left:10px;top:8px;z-index:4;height:48px;padding:0 12px;border-radius:99px;font-size:13px;line-height:1.15}
+@media(max-height:620px){.lastbtn{left:8px;top:2px;height:44px}}
+/* Tschau: fällt auf, bevor man es vergisst */
+.act .tschau{color:#ffd766;font-weight:800;box-shadow:inset 0 0 0 2px var(--gold),0 0 14px rgb(242 181 29/.45);animation:call 1.4s ease-out 3}
+.act .tschau[aria-pressed=true]{animation:none}
+@keyframes call{from{box-shadow:inset 0 0 0 2px var(--gold),0 0 0 0 rgb(242 181 29/.75)}to{box-shadow:inset 0 0 0 2px var(--gold),0 0 0 12px rgb(242 181 29/0)}}
+/* Farbe wünschen liegt über Stapel und Karte, braucht darum eine eigene Fläche */
+.panel.ask{background:rgb(6 40 36/.95);border-radius:24px;padding:12px;box-shadow:var(--rim),0 12px 30px rgb(0 0 0/.45)}
+.panel.ask .modes{grid-template-columns:repeat(2,1fr)}
+@media(max-height:480px) and (orientation:landscape){.panel.ask .modes{grid-template-columns:repeat(4,1fr)}}
+/* Dialoge: Rückfragen vor dem Löschen; bei den Regeln scrollt nur der Text */
+.box button.warn{color:#ffb4a8;box-shadow:inset 0 0 0 1px rgb(255 180 168/.55)}
+.box tr.sum td{font-weight:700}
+.box:has(.rules){display:flex;flex-direction:column;overflow:hidden}.box:has(.rules)>*{flex:none}
+.box>.rules{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:12px;padding-bottom:14px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+/* Lobby: Listen scrollen, «Karten geben» bleibt sichtbar */
+.lobby{overflow:hidden;gap:12px}
+.lobby .scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;margin:-4px -20px -8px;padding:4px 20px 12px;-webkit-mask-image:linear-gradient(#000 calc(100% - 12px),transparent);mask-image:linear-gradient(#000 calc(100% - 12px),transparent)}
+.lobby .scroll>*{flex:none}
+.lobby .setup{display:grid;gap:12px;align-content:start}
+.lobby .end{flex:none}
+.tisch{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:8px 12px;border-width:5px}
+.tisch .code{font-size:40px;text-align:left;margin:0}
+.tisch>p{grid-column:1/-1;font-size:14px}
+.tisch button{border-radius:99px;box-shadow:var(--rim)}
+@media(max-height:480px) and (orientation:landscape){
+ .lobby{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;gap:8px 20px;max-width:900px;padding:10px 16px 12px}
+ .lobby .scroll{display:contents}
+ .lobby .setup,.lobby .seats{min-height:0;overflow-y:auto;align-content:start;gap:8px;padding:2px}
+ .lobby .setup{grid-column:1;grid-row:1}
+ .lobby .seats{grid-column:2;grid-row:1/-1}
+ .lobby .end{grid-column:1;grid-row:2;margin:0;gap:4px}
+ .lobby h1{font-size:30px}
+}
+/* Querformat: Rundenende ohne Scrollen */
+@media(max-height:480px){.box{gap:8px}.box td,.box th{padding:3px 4px}.box tr.w td{font-size:16px}.box tr:last-child td{font-size:20px}.box h2{font-size:21px}}
+/* Querformat: «Letzter Stich» neben den Teppich und Weis an den rechten Rand, damit beides nichts verdeckt */
+@media(max-height:480px) and (orientation:landscape){
+ .lastbtn{left:auto;right:calc(50% + var(--tw)*1.750)}
+ .said{left:auto;right:8px;width:min(250px,36%);margin:0}
+}
