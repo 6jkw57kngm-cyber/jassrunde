@@ -214,8 +214,9 @@ function actSepp(S, p, a) {
     if (!h.includes(a.c) || !legalSepp(S, h).includes(a.c)) return false;
     const r = rank(a.c); if (r === 5 && h.length > 1 && !(Number.isInteger(a.s) && a.s >= 0 && a.s < 4)) return false;
     h.splice(h.indexOf(a.c), 1); S.pile.push(a.c); S.wish = -1; S.note = ''; S.noteP = p; S.idle = 0;
-    if (!h.length) { S.phase = 'round'; S.w = p; S.wins[p]++; S.note = 'sepp'; S.turn = -1; return true; }
-    if (h.length === 1) { if (a.tschau) S.note = 'tschau'; else { drawN(S, p, 2); S.note = 'vergessen'; } }
+    if (!h.length && r !== 8) { S.phase = 'round'; S.w = p; S.wins[p]++; S.note = 'sepp'; S.turn = -1; return true; }
+    if (!h.length) S.note = 'decken';   // ein Ass als letzte Karte muss gedeckt werden: eine Karte ziehen
+    else if (h.length === 1) { if (a.tschau) S.note = 'tschau'; else { drawN(S, p, 2); S.note = 'vergessen'; } }
     if (r === 5) S.wish = a.s;
     if (r === 1) S.pend += 2;
     if (r === 4 && S.n > 2) { S.dir = S.dir === -1 ? 1 : -1; S.note ||= 'richtung'; }   // zu zweit ohne Wirkung

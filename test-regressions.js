@@ -44,7 +44,7 @@ function setup() {
 
 const guestA = 'a'.repeat(24), guestB = 'b'.repeat(24), guestC = 'c'.repeat(24);
 const tokenFor = pid => pid[0].repeat(32);
-const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 5, pid, token, name: pid[0] });
+const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 6, pid, token, name: pid[0] });
 const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schieber');
 
 {
@@ -119,6 +119,23 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   const Z = table(2); play(Z, 4); assert.equal(Z.turn, 1, 'zu zweit ohne Wirkung'); assert.equal(Z.note, '');
   for (let i = 0; i < 200; i++) { const N = E.newSepp(3); assert.notEqual(N.pile[0] % 9, 4, 'Banner nie als Startkarte'); assert.equal(N.dir, 1); }
   console.log('Regression OK: Banner wechselt die Richtung');
+}
+
+{
+  const { E } = setup();
+  // Karte = Farbe*9 + Rang; 8 = Schellen-Ass, 3 = Schellen-9, 12 = Schilten-9, 13 = Schilten-Banner
+  const last = next => ({ g: 'sepp', phase: 'play', turn: 0, n: 2, hands: [[8], [13, 14]], pile: [0], stock: [next], wish: -1, pend: 0, drew: false, again: false, wins: [0, 0] });
+  const passt = last(3);
+  assert.ok(E.actSepp(passt, 0, { t: 'card', c: 8 }));
+  assert.equal(passt.phase, 'play', 'Ass als letzte Karte gewinnt noch nicht'); assert.equal(passt.turn, 0); assert.equal(passt.note, 'decken');
+  assert.equal(E.viewOf(passt, 0).hand.length, 0);
+  assert.ok(!E.actSepp(passt, 0, { t: 'pass' }), 'zuerst ziehen');
+  assert.ok(E.actSepp(passt, 0, { t: 'draw' })); assert.equal(passt.turn, 0);
+  assert.ok(E.actSepp(passt, 0, { t: 'card', c: 3 })); assert.equal(passt.phase, 'round'); assert.equal(passt.w, 0);
+  const nicht = last(12);
+  E.actSepp(nicht, 0, { t: 'card', c: 8 }); assert.ok(E.actSepp(nicht, 0, { t: 'draw' }));
+  assert.equal(nicht.turn, 1, 'gezogene Karte passt nicht: die nächste Person ist dran'); assert.equal(nicht.hands[0].length, 1); assert.equal(nicht.phase, 'play');
+  console.log('Regression OK: Ass als letzte Karte muss gedeckt werden');
 }
 
 {

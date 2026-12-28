@@ -91,7 +91,7 @@ const placeOf = i => { const n = V.seats.length, d = (i - V.me + n) % n; return 
 function noteText() {
   const n = V.note; if (!n) return '';
   if (V.g === 'hose') return { klopft: 'Klopft!', tauscht: 'tauscht', alle: 'tauscht alle', bleibt: 'behält' }[n] || '';
-  return n === 'stoeck' ? 'Stöck!' : n === 'tschau' ? 'Tschau!' : n === 'sepp' ? 'Sepp!' : n === 'vergessen' ? 'Tschau vergessen, +2' : n === 'passt' ? 'Weiter' : n === 'richtung' ? 'Wechsel!' : n.startsWith('zieht') ? `zieht ${n.slice(5)}` : '';
+  return n === 'stoeck' ? 'Stöck!' : n === 'tschau' ? 'Tschau!' : n === 'sepp' ? 'Sepp!' : n === 'vergessen' ? 'Tschau vergessen, +2' : n === 'passt' ? 'Weiter' : n === 'richtung' ? 'Wechsel!' : n === 'decken' ? 'Decken!' : n.startsWith('zieht') ? `zieht ${n.slice(5)}` : '';
 }
 function prompt() {
   const mine = V.turn === V.me;
@@ -114,7 +114,7 @@ function prompt() {
   if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
   if (wishFor >= 0) return 'Welche Farbe wünschst du?';
   if (sel >= 0) return V.g === 'sepp' ? 'Nochmals tippen' : 'Nochmals tippen oder hochziehen';
-  if (V.g === 'sepp') return V.pend ? (V.legal.length ? `7 legen oder ${V.pend} ziehen` : `Du musst ${V.pend} ziehen`) : V.again ? 'Ass: Du legst nochmals' : V.legal.length ? 'Du bist dran' : 'Keine passende Karte';
+  if (V.g === 'sepp') return V.pend ? (V.legal.length ? `7 legen oder ${V.pend} ziehen` : `Du musst ${V.pend} ziehen`) : V.again ? (V.hand.length ? 'Ass: Du legst nochmals' : 'Ass decken: Zieh eine Karte') : V.legal.length ? 'Du bist dran' : 'Keine passende Karte';
   return V.table.length ? 'Du bist dran' : 'Du spielst aus';
 }
 function render() {
@@ -361,7 +361,7 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <li>Weis: Dreiblatt 20, Vierblatt 50, Fünfblatt 100, danach je 50 mehr. Vier gleiche 100, vier Neuner 150, vier Under 200. Nur das Team mit dem besten Weis schreibt. Bei gleich vielen Punkten gilt eine Folge mehr als vier Gleiche. Das Spiel weist automatisch, auch Stöck (20).</li>
 <li>Mit Faktoren: Rosen und Eicheln 1×, Schellen und Schilten 2×, Obenabe und Undenufe 3×.</li></ul>
 <h3>Tschau Sepp</h3><ul><li>Lege die gleiche Farbe oder den gleichen Wert. Sonst ziehst du eine Karte.</li>
-<li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Banner: Die Richtung wechselt (zu zweit ohne Wirkung). Ass: Du legst nochmals. Under: passt immer, du wünschst eine Farbe.</li>
+<li>7: Der Nächste zieht zwei oder legt selbst eine 7. 8: Der Nächste setzt aus. Banner: Die Richtung wechselt (zu zweit ohne Wirkung). Ass: Du legst nochmals; ist es deine letzte Karte, ziehst du eine zum Decken. Under: passt immer, du wünschst eine Farbe.</li>
 <li>Tippe «Tschau!», bevor du die zweitletzte Karte legst. Sonst ziehst du zwei Karten.</li></ul>
 <h3>Hose abe</h3><ul>
 <li>Vier Spieler, je drei Karten, drei offen in der Mitte. Der Geber darf zu Beginn sein ganzes Blatt wechseln.</li>

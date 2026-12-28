@@ -150,6 +150,7 @@ input,label input{font-size:17px}
 /* Handkarten: passen neun nicht nebeneinander, liegen sie in zwei Reihen. Der Platz bleibt die ganze Runde gleich. */
 .hand{display:block}.hand::before,.hand::after{content:none}
 .hand .row{display:flex;width:max-content;margin:0 auto;position:relative}
+.hand .row:empty{height:calc(var(--cw)*1.560)}
 .hand .row + .row{margin-top:calc(var(--cw) * -.64)}
 .hand.tall{min-height:calc(var(--cw) * 2.48 + 18px);display:flex;flex-direction:column;justify-content:flex-end}
 .hand.tall .row{flex:none}.hand.tall.long{align-items:flex-start}.hand.tall.long .row{margin-left:0;margin-right:0}
