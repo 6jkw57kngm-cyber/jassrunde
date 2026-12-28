@@ -1,6 +1,7 @@
 # Jassrunde
 
-Schieber und Tschau Sepp mit Deutschschweizer Karten, als Web-App für iPhone und iPad.
+Schieber, Tschau Sepp und Hose abe mit Deutschschweizer Karten, als Web-App für iPhone und iPad.
+Hose abe wird zu viert gespielt, mit drei Einsätzen pro Person und «Füür im Dach».
 
 ## Installieren
 GitHub Pages einschalten (Settings, Pages, Branch `main`), Adresse in Safari öffnen, Teilen, «Zum Home-Bildschirm».
@@ -11,7 +12,7 @@ Die Geräte finden sich über den öffentlichen Vermittlungsserver von PeerJS un
 Dafür braucht es Internet. «Allein spielen» geht nach dem ersten Laden auch offline.
 
 ## Dateien
-`engine.js` Regeln und Computergegner, `cards.js` Swiss Minimal Edition (eigenständige SVG-Karten, siehe `karten/QUELLE.md`), `net.js` Verbindung, `motion.js` Federn und Kartenflug, `ui.js` Oberfläche, `test.js` Regel-, Regressions- und Kartensatztests (`node test.js`), darin `test-rules.js` als unabhängige Zweitprüfung der Stichregeln.
+`engine.js` Regeln und Computergegner, `cards.js` Swiss Minimal Edition (eigenständige SVG-Karten, siehe `karten/QUELLE.md`), `net.js` Verbindung, `motion.js` Federn und Kartenflug, `ui.js` Oberfläche, `test.js` Regel-, Regressions- und Kartensatztests (`node test.js`), darin `test-rules.js` als unabhängige Zweitprüfung der Stichregeln und `test-hose.js` für Hose abe.
 PeerJS 1.5.4 ist unter der MIT-Lizenz eingebunden (`peerjs-LICENSE.txt`).
 
 ## Neue Tischverbindungen und gespeicherte Runden

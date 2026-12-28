@@ -5,8 +5,12 @@ const randomHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x
 const PID = store.get('pid') || (() => { const p = randomHex(12); store.set('pid', p); return p; })();
 // Nur der fest konfigurierte, verschlüsselte PeerJS-Dienst. Keine Server-Umschaltung via URL-Parameter.
 const peerOpt = () => ({ secure: true });
-const PREFIX = 'jassrunde-v1-', PROTOCOL = 2, REQUEST_TTL = 45000, MAX_REQUESTS = 4;
+const PREFIX = 'jassrunde-v1-', PROTOCOL = 3, REQUEST_TTL = 45000, MAX_REQUESTS = 4;
 const BOTS = ['Vreni', 'Köbi', 'Heidi'];
+const GAMES = ['schieber', 'sepp', 'hose'];
+const RULE = g => g === 'sepp' ? actSepp : g === 'hose' ? actHose : actSchieber;
+const BOT = g => g === 'sepp' ? botSepp : g === 'hose' ? botHose : botSchieber;
+const DEAL = g => g === 'sepp' ? dealSepp : g === 'hose' ? dealHose : dealSchieber;
 const cleanName = n => typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 14) || 'Gast' : 'Gast';
 const validCode = x => typeof x === 'string' && /^(?:\d{4}|\d{6})$/.test(x);
 const validPid = x => typeof x === 'string' && /^[0-9a-f]{24}$/.test(x);
@@ -26,7 +30,8 @@ function validAction(a) {
   if (!obj(a)) return false;
   if (a.t === 'card') return cardId(a.c) && (a.s == null || range(a.s, 0, 3)) && (a.tschau == null || bool(a.tschau));
   if (a.t === 'mode') return range(a.m, 0, 5);
-  return ['shove', 'draw', 'pass'].includes(a.t);
+  if (a.t === 'swap') return cardId(a.h) && cardId(a.c);
+  return ['shove', 'draw', 'pass', 'swapall', 'knock', 'stay', 'keep', 'redeal'].includes(a.t);
 }
 function validJoin(d) {
   return obj(d) && d.t === 'join' && d.version === PROTOCOL && validPid(d.pid) && validToken(d.token) && boundedText(d.name, 14);
@@ -35,15 +40,20 @@ function validJoin(d) {
 // weiterhin absichtlich falsch führen – aber keine untypisierten HTML-/Script-Werte einschleusen.
 function validView(v, code) {
   if (!obj(v) || v.code !== code || !validCode(v.code) || v.host !== false || v.online !== true || !obj(v.opt) ||
-      !['schieber', 'sepp'].includes(v.opt.game) || !bool(v.opt.mult) || !Array.isArray(v.seats)) return false;
+      !GAMES.includes(v.opt.game) || !bool(v.opt.mult) || !Array.isArray(v.seats)) return false;
   const n = v.seats.length, seat = x => range(x, 0, n - 1), optSeat = x => range(x, -1, n - 1);
   if (!range(n, 1, 4) || !seat(v.seat) || !v.seats.every(s => obj(s) && boundedText(s.name, 14) && bool(s.bot) && bool(s.off))) return false;
-  if (v.opt.game === 'schieber' && n !== 4) return false;
+  if (v.opt.game !== 'sepp' && n !== 4) return false;
   if (v.g === 'lobby') return true;
   if (n < 2 || v.g !== v.opt.game || v.me !== v.seat || !optSeat(v.turn) || !range(v.round, 1, 1000000) ||
       !cards(v.hand) || !nums(v.counts, n, 36) || v.counts[v.me] !== v.hand.length ||
       !cards(v.legal) || !v.legal.every(c => v.hand.includes(c)) || !optSeat(v.noteP) ||
-      !boundedText(v.note, 20) || !/^(?:|stoeck|tschau|sepp|vergessen|passt|zieht\d{1,2})$/.test(v.note)) return false;
+      !boundedText(v.note, 20) || !/^(?:|stoeck|tschau|sepp|vergessen|passt|zieht\d{1,2}|klopft|tauscht|alle|bleibt)$/.test(v.note)) return false;
+  if (v.g === 'hose') {
+    return ['dealer', 'play', 'round', 'game'].includes(v.phase) && cards(v.mid, 3) && (v.mid.length === 0 || v.mid.length === 3) && seat(v.dealer) && optSeat(v.knock) &&
+      Array.isArray(v.lives) && v.lives.length === 4 && v.lives.every(x => range(x, -1, 3)) && ['', 'knock', '31', 'feuer'].includes(v.end) && optSeat(v.by) &&
+      Array.isArray(v.losers) && v.losers.length <= 4 && v.losers.every(seat) && optSeat(v.winner) && (v.shown === null || Array.isArray(v.shown) && v.shown.length === 4 && v.shown.every(h => cards(h, 3)));
+  }
   if (v.g === 'sepp') {
     return ['play', 'round'].includes(v.phase) && cardId(v.top) && cards(v.under, 3) &&
       range(v.stock, 0, 36) && range(v.wish, -1, 3) && range(v.pend, 0, 36) && bool(v.again) &&
@@ -76,9 +86,9 @@ function Host(saved, onView, onStatus) {
     return H.S && i >= 0 ? { ...base, ...viewOf(H.S, i) } : { ...base, g: 'lobby' };
   }
   const bot = () => ({ bot: true, name: BOTS.find(b => !H.seats.some(s => s && s.name === b)) || 'Computer' });
-  function drop(i) { if (H.opt.game === 'schieber') H.seats[i] = bot(); else H.seats.splice(i, 1); }
+  function drop(i) { if (H.opt.game !== 'sepp') H.seats[i] = bot(); else H.seats.splice(i, 1); }
   function push() {
-    if (dead) return; if (!H.S && H.opt.game === 'schieber') while (H.seats.length < 4) H.seats.push(bot());
+    if (dead) return; if (!H.S && H.opt.game !== 'sepp') while (H.seats.length < 4) H.seats.push(bot());
     save(); onView(view(PID));
     for (const [pid, l] of live) if (l.conn.open) { try { l.conn.send({ t: 'view', v: view(pid) }); } catch { } }
     clearTimeout(timer); timer = setTimeout(tick, delay());
@@ -86,7 +96,7 @@ function Host(saved, onView, onStatus) {
   function delay() {
     const S = H.S; if (!S) return 3000;
     if (S.phase === 'trick') return S.said ? 3800 : S.note ? 2300 : 1500;
-    if (S.turn >= 0 && isBot(S.turn)) return S.g === 'sepp' ? 1300 : 800;
+    if (S.turn >= 0 && isBot(S.turn)) return S.g === 'schieber' ? 800 : 1300;
     return 3000;
   }
   function finishRequest(id, approve) {
@@ -104,11 +114,11 @@ function Host(saved, onView, onStatus) {
     for (const s of H.seats) if (!s.bot && s.pid !== PID) { const l = live.get(s.pid); if ((!l || Date.now() - l.at > 12000) && !s.gone) { s.gone = Date.now(); ch = true; } }
     if (S) {
       if (S.phase === 'trick') { stepSchieber(S); ch = true; }
-      else if (S.turn >= 0 && isBot(S.turn)) { act(S.turn, (S.g === 'sepp' ? botSepp : botSchieber)(S, S.turn)); return; }
+      else if (S.turn >= 0 && isBot(S.turn)) { act(S.turn, BOT(S.g)(S, S.turn)); return; }
     }
     if (ch) push(); else timer = setTimeout(tick, delay());
   }
-  function act(i, a) { const S = H.S; if (S && validAction(a) && (S.g === 'sepp' ? actSepp : actSchieber)(S, i, a)) push(); }
+  function act(i, a) { const S = H.S; if (S && validAction(a) && RULE(S.g)(S, i, a)) push(); }
   function fromPid(pid, a) { const i = H.seats.findIndex(s => s.pid === pid); if (i >= 0) act(i, a); }
   const vacant = () => [2, 1, 3].find(i => H.seats[i] && H.seats[i].bot);
   function join(d, conn, approved) {
@@ -121,7 +131,7 @@ function Host(saved, onView, onStatus) {
       if (H.S || (H.seats.length >= 4 && b === undefined)) { conn.send({ t: 'full', started: !!H.S }); return false; }
       if (!approved) { conn.send({ t: 'denied' }); return false; }
       s = { pid, name: cleanName(d.name), token };
-      if (b !== undefined && (H.opt.game === 'schieber' || H.seats.length >= 4)) H.seats[b] = s; else H.seats.push(s);
+      if (b !== undefined && (H.opt.game !== 'sepp' || H.seats.length >= 4)) H.seats[b] = s; else H.seats.push(s);
     }
     s.token = token; s.name = cleanName(d.name); delete s.gone;
     const old = live.get(pid); live.set(pid, { conn, at: Date.now() });
@@ -190,8 +200,8 @@ function Host(saved, onView, onStatus) {
     swap(i, j) { [H.seats[i], H.seats[j]] = [H.seats[j], H.seats[i]]; push(); },
     addBot() { if (H.seats.length < 4) H.seats.push(bot()); push(); },
     kick(i) { const s = H.seats[i]; if (s.pid === PID) return; const l = live.get(s.pid); drop(i); if (l) { l.conn.send({ t: 'bye' }); live.delete(s.pid); } push(); },
-    start() { if (pending.size) return; if (H.opt.game === 'schieber') H.S = newSchieber(H.opt); else { while (H.seats.length < 2) H.seats.push(bot()); H.S = newSepp(H.seats.length); } push(); },
-    next() { const S = H.S; if (S.phase === 'game') H.S = newSchieber(H.opt); else if (S.phase === 'round') (S.g === 'sepp' ? dealSepp : dealSchieber)(S); push(); },
+    start() { if (pending.size) return; if (H.opt.game === 'schieber') H.S = newSchieber(H.opt); else if (H.opt.game === 'hose') H.S = newHose(); else { while (H.seats.length < 2) H.seats.push(bot()); H.S = newSepp(H.seats.length); } push(); },
+    next() { const S = H.S; if (S.phase === 'game') H.S = S.g === 'hose' ? newHose() : newSchieber(H.opt); else if (S.phase === 'round') DEAL(S.g)(S); push(); },
     lobby() { H.S = null; push(); },
     close() {
       dead = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake);

@@ -1,4 +1,4 @@
-/* Spiellogik für Schieber und Tschau Sepp. Karte = Farbe*9 + Rang.
+/* Spiellogik für Schieber, Tschau Sepp und Hose abe. Karte = Farbe*9 + Rang.
    Farben: 0 Schellen, 1 Schilten, 2 Rosen, 3 Eicheln. Ränge: 6 7 8 9 Banner Under Ober König Ass */
 const SUITS = ['Schellen', 'Schilten', 'Rosen', 'Eicheln'];
 const RANKS = ['6', '7', '8', '9', 'Banner', 'Under', 'Ober', 'König', 'Ass'];
@@ -238,9 +238,88 @@ function botSepp(S, p) {
   return { t: 'card', c, s: [0, 1, 2, 3].reduce((a, b) => cnt(b) > cnt(a) ? b : a), tschau: Math.random() < .93 };
 }
 
+/* ---------- Hose abe (auch Schnauz oder Schwimmen) ----------
+   Vier Plätze, je drei Karten, drei offen in der Mitte. Einsätze: 3 bis 1, 0 = schwimmt, -1 = draussen. */
+const hoseValue = c => rank(c) < 4 ? rank(c) + 6 : rank(c) === 8 ? 11 : 10;
+function hoseScore(h) {
+  if (h.length !== 3) return 0;
+  if (h.every(c => rank(c) === rank(h[0]))) return 30.5;
+  return Math.max(...[0, 1, 2, 3].map(s => h.reduce((a, c) => a + (suit(c) === s ? hoseValue(c) : 0), 0)));
+}
+const feuer = h => h.length === 3 && h.every(c => rank(c) === 8);           // Füür im Dach: drei Asse
+const inGame = S => [0, 1, 2, 3].filter(p => S.lives[p] >= 0);
+const nextIn = (S, p) => { do p = (p + 1) % 4; while (S.lives[p] < 0); return p; };
+function newHose() { const S = { g: 'hose', lives: [3, 3, 3, 3], dealer: rnd(4), round: 0 }; dealHose(S); return S; }
+function dealHose(S) {
+  const d = deck(); S.dealer = nextIn(S, S.dealer);
+  S.hands = [0, 1, 2, 3].map(p => S.lives[p] >= 0 ? sortHand(d.splice(0, 3)) : []);
+  S.extra = sortHand(d.splice(0, 3));                                      // zweites Häufchen des Gebers
+  Object.assign(S, { round: S.round + 1, phase: 'dealer', turn: S.dealer, mid: [], knock: -1, turns: 0, note: '', noteP: -1, end: '', by: -1, losers: [], winner: -1 });
+  hoseCheck(S);
+}
+function endHose(S, how, by) {
+  const a = inGame(S), score = S.hands.map(hoseScore), low = Math.min(...a.map(p => score[p]));
+  let losers = how === 'feuer' ? a.filter(p => p !== by) : a.filter(p => score[p] === low);
+  if (losers.length === a.length && losers.every(p => S.lives[p] === 0)) losers = [];   // sonst bliebe niemand übrig
+  for (const p of losers) S.lives[p]--;
+  const left = inGame(S);
+  Object.assign(S, { end: how, by, losers, turn: -1, phase: left.length === 1 ? 'game' : 'round', winner: left.length === 1 ? left[0] : -1 });
+}
+// 31 und drei Asse werden sofort aufgedeckt, auch gleich nach dem Geben
+function hoseCheck(S) {
+  const a = inGame(S), f = a.find(p => feuer(S.hands[p])), q = f ?? a.find(p => hoseScore(S.hands[p]) === 31);
+  if (q === undefined) return false;
+  endHose(S, f !== undefined ? 'feuer' : '31', q); return true;
+}
+function actHose(S, p, a) {
+  if (p !== S.turn) return false;
+  const h = S.hands[p];
+  if (S.phase === 'dealer') {
+    if (a.t !== 'keep' && a.t !== 'redeal') return false;
+    if (a.t === 'redeal') { S.mid = h; S.hands[p] = S.extra; } else S.mid = S.extra;
+    S.extra = []; S.phase = 'play'; S.note = a.t === 'redeal' ? 'alle' : 'bleibt'; S.noteP = p;
+    if (!hoseCheck(S)) S.turn = nextIn(S, p);
+    return true;
+  }
+  if (S.phase !== 'play') return false;
+  if (a.t === 'swap') {
+    const i = h.indexOf(a.h), j = S.mid.indexOf(a.c); if (i < 0 || j < 0) return false;
+    h[i] = a.c; S.mid[j] = a.h; S.note = 'tauscht';                       // am selben Platz, damit nichts springt
+  } else if (a.t === 'swapall') { S.hands[p] = S.mid; S.mid = h; S.note = 'alle'; }
+  else if (a.t === 'knock' && S.knock < 0) { S.knock = p; S.note = 'klopft'; }
+  else if (a.t === 'stay' && S.knock >= 0) S.note = 'bleibt';
+  else return false;
+  S.noteP = p; S.turns++;
+  if (hoseCheck(S)) return true;
+  S.turn = nextIn(S, p);
+  if (S.turn === S.knock) endHose(S, 'knock', S.knock);
+  return true;
+}
+// Computergegner: kennt nur die eigene Hand und die Mitte
+const hoseWorth = h => feuer(h) ? 99 : hoseScore(h) + h.reduce((a, c) => a + hoseValue(c), 0) / 100 + (new Set(h.map(rank)).size === 2 ? 1 : 0);
+function botHose(S, p) {
+  const h = S.hands[p];
+  if (S.phase === 'dealer') return { t: hoseScore(h) < 17 ? 'redeal' : 'keep' };
+  let best = null, bv = -1;
+  for (const x of h) for (const c of S.mid) { const v = hoseWorth(h.map(y => y === x ? c : y)); if (v > bv) bv = v, best = { t: 'swap', h: x, c }; }
+  const all = hoseWorth(S.mid), move = all > bv ? { t: 'swapall' } : best, gain = Math.max(all, bv) - hoseWorth(h);
+  if (Math.max(all, bv) >= 31) return move;
+  if (S.knock >= 0) return gain > .3 ? move : { t: 'stay' };
+  const now = hoseScore(h);
+  if (now >= 26 + rnd(3) || S.turns >= 12) return { t: 'knock' };
+  if (gain > .3) return move;
+  return now >= 21 || S.turns >= 8 ? { t: 'knock' } : move;                // sonst das kleinste Übel
+}
+function viewHose(S, p) {
+  const over = S.phase === 'round' || S.phase === 'game';
+  return { g: 'hose', phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP, legal: S.turn === p ? S.hands[p].slice() : [],
+    mid: S.mid.slice(), dealer: S.dealer, knock: S.knock, lives: S.lives.slice(), end: S.end, by: S.by, losers: S.losers.slice(), winner: S.winner, shown: over ? S.hands.map(h => h.slice()) : null };
+}
+
 /* ---------- Sicht eines Spielers: fremde Karten bleiben geheim ---------- */
 // Fehlende Werte als -1: undefined kommt über die Verbindung als null an und würde beim Gast falsch gelesen.
 function viewOf(S, p) {
+  if (S.g === 'hose') return viewHose(S, p);
   const V = { g: S.g, phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP ?? -1 };
   if (S.g === 'schieber') Object.assign(V, { target: S.target, mult: S.mult, score: S.score, fore: S.fore, shoved: S.shoved, mode: S.mode, by: S.by ?? -1, table: S.table, lead: S.lead, tw: S.tw ?? -1, played: S.played, won: S.won, rp: S.rp, weisP: S.weisP, stoeckP: S.stoeckP, said: S.said, last: S.last, match: S.match ?? -1, winner: S.winner ?? -1, myWeis: S.weis[p].map(w => ({ n: weisName(w), pts: w.pts })), legal: S.phase === 'play' && S.turn === p ? legal(S.hands[p], S.table, S.mode) : [] });
   else Object.assign(V, { top: S.pile[S.pile.length - 1], under: S.pile.slice(-4, -1), stock: S.stock.length, wish: S.wish, pend: S.pend, again: S.again, drew: S.drew, wins: S.wins, w: S.w, legal: S.phase === 'play' && S.turn === p ? legalSepp(S, S.hands[p]) : [] });
