@@ -50,6 +50,16 @@ const M = [c(0, 8), c(1, 8), c(2, 8)];
   assert.ok(E.actHose(S, 1, { t: 'swapall' })); assert.deepEqual(plain(S.hands[1]), mono);
   const F = set(H, mono); F.turns = 0; assert.ok(!E.actHose(F, 1, { t: 'knock' })); assert.ok(E.actHose(F, 1, { t: 'swapall' }), 'erste Runde: alle nehmen');
 }
+{ // Drei gleiche Werte in verschiedenen Farben (30,5): eine Karte oder alle drei
+  const trio = [c(0, 5), c(1, 5), c(3, 5)];
+  const S = set(H, trio);
+  assert.ok(E.actHose(S, 1, { t: 'swapall' })); assert.deepEqual(plain(S.hands[1]), trio); assert.deepEqual(plain(S.mid), H[1]);
+  const O = set(H, trio); assert.ok(E.actHose(O, 1, { t: 'swap', h: c(3, 0), c: c(0, 5) }), 'auch nur eine Karte');
+  const F = set(H, trio); F.turns = 0; assert.ok(!E.actHose(F, 1, { t: 'knock' })); assert.ok(E.actHose(F, 1, { t: 'swapall' }), 'erste Runde: alle nehmen');
+  const K = set(H, trio); assert.ok(E.actHose(K, 1, { t: 'knock' })); assert.ok(E.actHose(K, 2, { t: 'swapall' }), 'auch nach dem Klopfen');
+  const A = set(H, M); assert.ok(E.actHose(A, 1, { t: 'swapall' })); assert.equal(A.end, 'feuer'); assert.equal(A.by, 1);
+  assert.deepEqual(plain(E.botHose(set(H, trio), 1)), { t: 'swapall' }, 'Computer nimmt 30,5');
+}
 { // Klopfen: jede andere Person ist noch genau einmal dran
   const S = set(H, [c(3, 3), c(3, 4), c(1, 0)]);
   assert.ok(E.actHose(S, 1, { t: 'knock' }));

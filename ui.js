@@ -107,6 +107,7 @@ function prompt() {
     if (oneSuit(V.mid)) return V.first ? 'Gleiche Farbe: nimm alle drei' : `Gleiche Farbe: alle oder ${knocked ? 'behalten' : 'klopfen'}`;
     if (sel >= 0) return 'Jetzt eine Tischkarte wählen';
     if (selMid >= 0) return 'Jetzt eine Handkarte wählen';
+    if (sameRank(V.mid)) return '30,5 in der Mitte: eine oder alle drei';
     return knocked ? `Letzte Runde: ${knocked}` : V.first ? 'Erste Runde: Du musst tauschen' : 'Tauschen oder klopfen';
   }
   if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
@@ -197,15 +198,15 @@ function renderHose() {
     const tag = note ? '' : V.knock === i ? '<em class="knock">geklopft</em>' : V.lives[i] < 0 ? '<em>draussen</em>' : V.dealer === i ? '<em>gibt</em>' : '';
     return `<div data-p="${i}" class="pl p${p} ${V.turn === i ? 'on' : ''} ${s.off ? 'off' : ''} ${V.lives[i] < 0 ? 'gone' : ''}"><span>${esc(s.name)}</span><div class="backs" aria-hidden="true">${backSVG.repeat(V.counts[i])}</div>${tag}${note}</div>`;
   }).join('');
-  const can = hoseTurn(), all = V.phase === 'play' && oneSuit(V.mid), single = can && !all;
+  const can = hoseTurn(), all = V.phase === 'play' && oneSuit(V.mid), triple = V.phase === 'play' && sameRank(V.mid), single = can && !all;
   const mid = V.phase === 'dealer' ? `<div class="mid" role="img" aria-label="Drei verdeckte Tischkarten">${`<div>${backSVG}</div>`.repeat(3)}</div>`
-    : `<div class="mid ${all ? 'all' : ''}" role="group" aria-label="Karten in der Mitte${all ? ', alle gleiche Farbe' : ''}">${V.mid.map(c => `<button data-a="mcard" data-i="${c}" data-c="${c}" class="${selMid === c ? 'sel' : ''}" aria-pressed="${selMid === c}" aria-disabled="${!single}" aria-label="Tischkarte ${cardName(c)}">${cardSVG(c)}</button>`).join('')}</div>`;
+    : `<div class="mid ${all || triple ? 'all' : ''}" role="group" aria-label="Karten in der Mitte${all ? ', alle gleiche Farbe' : triple ? ', drei gleiche Werte' : ''}">${V.mid.map(c => `<button data-a="mcard" data-i="${c}" data-c="${c}" class="${selMid === c ? 'sel' : ''}" aria-pressed="${selMid === c}" aria-disabled="${!single}" aria-label="Tischkarte ${cardName(c)}">${cardSVG(c)}</button>`).join('')}</div>`;
   if (dealt !== hk) born.set('d' + hk, performance.now());
   const dealing = !calm.matches && age('d' + hk) < 1200;
   const hand = V.hand.map((c, k) => `<button data-a="hcard" data-i="${c}" data-c="${c}" class="${sel === c ? 'sel' : ''}" aria-pressed="${sel === c}" aria-disabled="${!single}" aria-label="${cardName(c)}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`).join('');
   const own = V.hand.length ? `<div class="pts">Du hast <b>${points31(V.hand)}</b></div>` : '';
   const btn = (mine && V.phase === 'dealer' ? `<button class="${hoseScore(V.hand) >= 17 ? 'main' : ''}" data-a="keep">Behalten</button><button class="${hoseScore(V.hand) >= 17 ? '' : 'main'}" data-a="redeal">Alle wechseln</button>`
-    : can ? `${all ? `<button class="${V.first ? 'main' : ''}" data-a="swapall">Alle nehmen</button>` : ''}${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
+    : can ? `${all || triple ? `<button class="${(all && V.first) || (triple && hoseScore(V.hand) < 30.5) ? 'main' : ''}" data-a="swapall">Alle nehmen</button>` : ''}${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
     + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
   const score = V.seats.map((s, i) => `<div class="${V.turn === i ? 'now' : ''}">${esc(nm(i))}<b class="lives" role="img" aria-label="${lifeText(V.lives[i])}">${lifeMarks(V.lives[i])}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -365,6 +366,7 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <li>Wer dran ist, tauscht eine Karte oder klopft. Zum Tauschen tippst du eine Handkarte und eine Tischkarte an. Nach dem Klopfen darf jede andere Person noch einmal tauschen oder behalten.</li>
 <li>In der ersten Runde muss jede Person tauschen. Klopfen geht erst danach.</li>
 <li>Liegen in der Mitte drei Karten derselben Farbe, gibt es keinen Einzeltausch: alle drei nehmen oder klopfen (nach einem Klopfen: oder behalten).</li>
+<li>Liegen in der Mitte drei gleiche Werte (30,5), darfst du eine Karte tauschen oder alle drei nehmen.</li>
 <li>Es zählt eine Farbe: 6 bis 9 nach Zahl, Banner bis König 10, Ass 11. Drei gleiche Werte zählen 30,5.</li>
 <li>31 («Hose abe») wird sofort aufgedeckt und beendet die Runde.</li>
 <li>Füür im Dach: Drei Asse beenden die Runde sofort, alle anderen verlieren einen Einsatz.</li>

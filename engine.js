@@ -248,7 +248,8 @@ function hoseScore(h) {
 }
 const feuer = h => h.length === 3 && h.every(c => rank(c) === 8);           // Füür im Dach: drei Asse
 const inGame = S => [0, 1, 2, 3].filter(p => S.lives[p] >= 0);
-const oneSuit = m => m.length === 3 && m.every(c => suit(c) === suit(m[0]));   // drei gleiche Farben: nur alle nehmen oder klopfen; sonst nur Einzeltausch
+const oneSuit = m => m.length === 3 && m.every(c => suit(c) === suit(m[0]));   // drei gleiche Farben: nur alle nehmen oder klopfen
+const sameRank = m => m.length === 3 && m.every(c => rank(c) === rank(m[0]));  // drei gleiche Werte (30,5): eine oder alle drei
 const hoseFirst = S => S.turns < inGame(S).length;                             // erste Runde: jede Person muss tauschen
 const nextIn = (S, p) => { do p = (p + 1) % 4; while (S.lives[p] < 0); return p; };
 function newHose() { const S = { g: 'hose', lives: [3, 3, 3, 3], dealer: rnd(4), round: 0 }; dealHose(S); return S; }
@@ -287,7 +288,7 @@ function actHose(S, p, a) {
   if (a.t === 'swap' && !oneSuit(S.mid)) {
     const i = h.indexOf(a.h), j = S.mid.indexOf(a.c); if (i < 0 || j < 0) return false;
     h[i] = a.c; S.mid[j] = a.h; S.note = 'tauscht';                       // am selben Platz, damit nichts springt
-  } else if (a.t === 'swapall' && oneSuit(S.mid)) { S.hands[p] = S.mid; S.mid = h; S.note = 'alle'; }
+  } else if (a.t === 'swapall' && (oneSuit(S.mid) || sameRank(S.mid))) { S.hands[p] = S.mid; S.mid = h; S.note = 'alle'; }
   else if (a.t === 'knock' && S.knock < 0 && !hoseFirst(S)) { S.knock = p; S.note = 'klopft'; }
   else if (a.t === 'stay' && S.knock >= 0) S.note = 'bleibt';
   else return false;
@@ -302,12 +303,13 @@ const hoseWorth = h => feuer(h) ? 99 : hoseScore(h) + h.reduce((a, c) => a + hos
 function botHose(S, p) {
   const h = S.hands[p];
   if (S.phase === 'dealer') return { t: hoseScore(h) < 17 ? 'redeal' : 'keep' };
-  const all = oneSuit(S.mid);
-  let best = { t: 'swapall' }, bv = all ? hoseWorth(S.mid) : -1;
-  if (!all) for (const x of h) for (const c of S.mid) { const v = hoseWorth(h.map(y => y === x ? c : y)); if (v >= bv) bv = v, best = { t: 'swap', h: x, c }; }
+  const one = oneSuit(S.mid), triple = sameRank(S.mid);
+  let best = { t: 'swapall' }, bv = one || triple ? hoseWorth(S.mid) : -1;
+  if (!one) for (const x of h) for (const c of S.mid) { const v = hoseWorth(h.map(y => y === x ? c : y)); if (v >= bv) bv = v, best = { t: 'swap', h: x, c }; }
   if (hoseFirst(S) || bv >= 31) return best;
   const gain = bv - hoseWorth(h), now = hoseScore(h), hold = { t: S.knock >= 0 ? 'stay' : 'knock' };
   if (S.knock >= 0) return gain > .3 ? best : hold;
+  if (triple && best.t === 'swapall' && gain > .3) return best;               // 30,5 aus der Mitte lohnt sich vor dem Klopfen
   if (now >= 26 + rnd(3) || S.turns >= 12) return hold;
   if (gain > .3) return best;
   return now >= 21 || S.turns >= 8 ? hold : best;                          // sonst das kleinste Übel
