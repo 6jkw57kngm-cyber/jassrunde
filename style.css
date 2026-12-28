@@ -13,8 +13,6 @@ h1{font-size:44px;line-height:1.05;margin:0;letter-spacing:-.02em}h2{font-size:2
 svg{display:block}.si{display:inline-block;vertical-align:-5px;flex:none}
 /* Start und Lobby */
 .page{height:100%;overflow-y:auto;padding:18px 20px 24px;display:flex;flex-direction:column;gap:14px;max-width:480px;margin:auto}
-.fan{position:relative;height:clamp(150px,30vh,230px);margin-top:auto}
-.fan > svg[data-f]{position:absolute;left:50%;bottom:9%;height:80%;transform-origin:50% 125%;transform:translateX(-50%) rotate(var(--r));filter:drop-shadow(0 4px 5px #0006)}
 .end{margin-bottom:auto}.col{display:grid;gap:10px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .soft{color:var(--soft);font-size:15px}label{display:grid;gap:5px;font-weight:600;font-size:15px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--mat2);border-radius:14px;padding:4px;gap:4px}
@@ -55,7 +53,7 @@ svg{display:block}.si{display:inline-block;vertical-align:-5px;flex:none}
 .box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.box td,.box th{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line)}.box th:first-child,.box td:first-child{text-align:left}.box tr:last-child td{border:0;font-size:24px;font-weight:800}
 .box li{margin-bottom:7px}.box ul{margin:0;padding-left:20px;font-size:15px}.box h3{margin:6px 0 0;font-size:17px}
 #toast{position:fixed;left:50%;top:calc(var(--top) + 72px);transform:translateX(-50%);background:var(--ink);color:var(--dark);font-weight:700;padding:10px 16px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90%;text-align:center}#toast.on{opacity:1}
-@media(max-height:480px){.fan{display:none}.bar{padding-top:4px}.modes{grid-template-columns:repeat(3,1fr)}}
+@media(max-height:480px){.bar{padding-top:4px}.modes{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 input::placeholder{color:var(--soft);opacity:1}
 .box tr.w td{font-size:17px;font-weight:600;border-bottom:1px solid var(--line)}.box tr.w:last-child td{border:0}
@@ -73,7 +71,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
  linear-gradient(#12544d,#0a3531)}
 /* Glas: farbloser Hauch plus drei Lichtkanten. Kein Glas auf Glas. */
 :root{--rim:inset 0 1px 0 rgb(255 255 255/.5),inset 0 0 0 1px rgb(255 255 255/.12),inset 0 -1px 0 rgb(255 255 255/.07);--tint:linear-gradient(rgb(255 255 255/.13),rgb(190 200 196/.07));--spring:cubic-bezier(.16,1,.3,1)}
-.page>.col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.bar>button,.act button,.panel>button,.seg,.seat,.pl span,input{background:var(--tint);border:0;box-shadow:var(--rim),0 6px 18px rgb(0 0 0/.18);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
+.page>.col>button:not(.main,.ghost),.page .two>button:not(.main),.start header button,.modes button,.bar>button,.act button,.panel>button,.seg,.seat,.pl span,input{background:var(--tint);border:0;box-shadow:var(--rim),0 6px 18px rgb(0 0 0/.18);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
 .page>.col>button,.modes button,.panel>button{min-height:52px;border-radius:18px;font-size:17px}
 .pl span,.act button{border-radius:99px;text-shadow:0 1px 2px rgb(0 0 0/.35)}.bar>button{border-radius:50%}
 button.main,.act button.main{background:linear-gradient(#ffcf4d,#eeaa12);color:var(--dark);text-shadow:none;box-shadow:inset 0 1px 0 rgb(255 255 255/.75),inset 0 0 0 1px rgb(255 255 255/.18),0 8px 20px rgb(0 0 0/.26)}
@@ -101,7 +99,7 @@ h1{letter-spacing:-.03em;text-shadow:0 2px 10px rgb(0 0 0/.25)}h2{letter-spacing
 .box td,.box th{border-color:rgb(255 255 255/.14)}.box button:not(.main){font-weight:600}
 @media(min-height:700px) and (min-width:620px){.box{border-radius:30px}.box::after{display:none}}
 #toast{border-radius:99px;box-shadow:0 8px 24px rgb(0 0 0/.35);scale:.94;transition:opacity .25s,scale .35s var(--spring)}#toast.on{scale:1}
-@media(prefers-reduced-transparency:reduce){.page>.col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.bar>button,.act button:not(.main),.panel>button:not(.main),.seg,.seat,.pl:not(.on) span,input{background:#1d655d;-webkit-backdrop-filter:none;backdrop-filter:none}.box{background:#0a3632;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){.start header button,.page>.col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.bar>button,.act button:not(.main),.panel>button:not(.main),.seg,.seat,.pl:not(.on) span,input{background:#1d655d;-webkit-backdrop-filter:none;backdrop-filter:none}.box{background:#0a3632;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-contrast:more){button:not(.main),input,.seat{outline:2px solid #fff8e6;outline-offset:-2px}.box{background:#062a27}}
 .table:has(.panel) :is(.p1,.p3){visibility:hidden}
 /* Mindestens 16px: sonst zoomt iOS beim Antippen in die Seite hinein und bleibt vergrössert */
@@ -160,8 +158,6 @@ input,label input{font-size:17px}
 .reveal{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:6px;padding:20px 30px 16px;border-radius:30px;background:rgb(255 250 240/.96);color:var(--dark);box-shadow:0 16px 40px rgb(0 0 0/.4);text-align:center;white-space:nowrap;line-height:1.15}
 .reveal b{font-size:22px;letter-spacing:-.01em}.reveal small{font-size:15px;font-weight:600;opacity:.75}
 .confetti{position:absolute;left:0;top:0}
-/* Startseite: der Fächer öffnet sich */
-.fan > svg[data-f]{animation:fan .8s var(--spring) backwards}@keyframes fan{from{transform:translateX(-50%) rotate(0)}}
 /* Wenig Höhe: Trumpfwahl kompakt, damit alles auf den Tisch passt */
 @media(max-height:700px){
  .panel{gap:6px}.panel strong{display:none}.modes{grid-template-columns:repeat(3,1fr);gap:6px}.modes button{flex-direction:column;justify-content:center;gap:2px;min-height:58px;padding:4px;font-size:14px;line-height:1.1}.modes small{margin:0}.panel>button{min-height:46px}
@@ -169,3 +165,30 @@ input,label input{font-size:17px}
 }
 /* Querformat: alle sechs Trumpfarten in einer Reihe */
 @media(max-height:480px) and (orientation:landscape){.panel{max-width:600px}.modes{grid-template-columns:repeat(6,1fr)}}
+
+/* ---------- Startseite: Titel oben, der Jassteppich nimmt den freien Platz, Bedienung unten in Daumennähe ---------- */
+.start{gap:12px}
+.start header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.start h1{font-size:clamp(34px,12.2vw,58px)}
+.start header button{flex:none;border-radius:99px;font-size:15px;padding:0 14px}
+.start .lead{margin-top:-6px}
+.start .actions{flex:none}
+.start .two>button{min-height:52px;border-radius:18px;font-size:17px;padding:0 10px}
+.mat{flex:1 1 0;min-height:0;position:relative;container-type:size;border-radius:30px;background:rgb(0 0 0/.09);box-shadow:inset 0 0 0 1px rgb(255 255 255/.09),inset 0 0 0 7px rgb(0 0 0/.07),inset 0 0 0 8px rgb(242 181 29/.22)}
+.mat i{position:absolute;display:grid;place-items:center;width:clamp(36px,12cqw,58px);aspect-ratio:1;border-radius:50%;background:var(--ink);box-shadow:0 3px 8px rgb(0 0 0/.25)}
+.mat i .si{width:68%;height:68%}
+.mat .c0{left:16px;top:16px}.mat .c1{right:16px;top:16px}.mat .c2{left:16px;bottom:16px}.mat .c3{right:16px;bottom:16px}
+.fan{--h:min(76cqh,65cqw,440px);position:absolute;inset:0}
+.fan > svg[data-f]{position:absolute;left:50%;top:calc(50% - var(--h)*.54);height:var(--h);width:calc(var(--h)*.641);transform-origin:50% 125%;transform:translateX(-50%) rotate(var(--r));filter:drop-shadow(0 5px 7px #0006);animation:fan .8s var(--spring) backwards}
+@keyframes fan{from{transform:translateX(-50%) rotate(0)}}
+@container (max-height:170px){.mat i{display:none}}
+@media(max-height:560px) and (orientation:portrait){.start .lead{display:none}.start{gap:8px;padding-top:10px;padding-bottom:12px}}
+@media(max-width:360px){.start .two>button{font-size:15px;padding:0 6px}}
+@media(min-width:620px) and (min-height:700px){.start{max-width:600px;gap:18px;padding:28px 24px 32px}.start h1{font-size:72px}.start .lead{font-size:19px}}
+/* Querformat: links der Teppich, rechts die Bedienung, nichts muss gescrollt werden */
+@media(max-height:480px) and (orientation:landscape){
+ .start{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr);gap:8px 20px;max-width:900px;padding:10px 16px 14px}
+ .start header,.start .lead,.start .mat{grid-column:1;margin:0}
+ .start .mat{grid-row:3}
+ .start .actions{grid-column:2;grid-row:1/-1;align-content:safe center;min-height:0;overflow-y:auto;padding:2px}
+}

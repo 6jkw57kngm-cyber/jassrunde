@@ -12,13 +12,14 @@ document.addEventListener('visibilitychange', awake);
 /* ---------- Start ---------- */
 function home(join = '') {
   dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); pendingJoin = ''; pendingStart = null; host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
-  app.innerHTML = `<div class="page"><div class="fan">${[[7, -24], [17, -8], [23, 8], [32, 24]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div>
-  <h1>Jassrunde</h1><p class="soft">Schieber und Tschau Sepp, allein oder zusammen im gleichen WLAN.</p>
-  <label>Dein Name<input id="name" maxlength="14" autocomplete="off" value="${esc(store.get('name') || '')}"></label>
-  <div class="col end">${h && h.S ? '<button class="main" data-a="resume">Letzte Runde weiterspielen</button>' : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
-  ${join ? '' : '<button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button>'}
+  app.innerHTML = `<div class="page start"><header><h1>Jassrunde</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
+  <p class="soft lead">Schieber und Tschau Sepp, allein oder zusammen im gleichen WLAN.</p>
+  <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[[7, -18], [17, -6], [23, 6], [32, 18]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div></div>
+  <div class="col actions"><label>Dein Name<input id="name" maxlength="14" autocomplete="off" enterkeyhint="done" value="${esc(store.get('name') || '')}"></label>
+  ${h && h.S ? '<button class="main" data-a="resume">Letzte Runde weiterspielen</button>' : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
+  ${join ? '' : '<div class="two"><button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button></div>'}
   <div class="two" style="grid-template-columns:1fr auto"><input id="code" inputmode="numeric" maxlength="6" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off" value="${esc(join)}"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
-  ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : '<button class="ghost" data-a="rules">Spielregeln</button>'}</div></div>`;
+  ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : ''}</div></div>`;
 }
 const myName = () => { document.activeElement?.blur?.(); const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
 function status(s, x) {
@@ -374,6 +375,7 @@ document.addEventListener('keydown', e => {
     }
   }
   if (e.key === 'Enter' && e.target.id === 'code' && !sheetOpen) A.join();
+  if (e.key === 'Enter' && e.target.id === 'name') e.target.blur();
 });
 /* iPhone: Seite nach der Tastatur wieder ganz nach oben holen; meldet iOS keinen Rand, den Platz für die Kamera selbst freihalten */
 const settle = () => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; } };
