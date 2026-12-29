@@ -1,7 +1,7 @@
 /* Versionsgebundener App-Shell-Cache: alle Kernressourcen werden gemeinsam installiert.
    Cache-first hält HTML und Skripte derselben Version auch bei HTTP-Fehlern zusammen. */
 // Generiert mit node update-cache-version.js; nicht von Hand ändern.
-const C = 'jassrunde-9469f1edf3a19622ba69e32fc2c5015dc258b7086cbdb68a38d3afede67c7aa6';
+const C = 'jassrunde-8d5750f0919a8d81429f3dd81db207ae428c401c7f167a651339c22573ed94b8';
 // JSON-Array: dient auch dem Generator als Quelle der App-Shell-Dateien.
 const F = ["./", "index.html", "style.css", "engine.js", "cards.js", "net.js", "motion.js", "ui.js", "peerjs.min.js", "icon.png", "icon-192.png", "manifest.json"];
 const coreURL = path => new URL(path, self.registration.scope).href;

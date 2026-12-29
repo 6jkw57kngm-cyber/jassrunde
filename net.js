@@ -301,7 +301,8 @@ function Host(saved, onView, onStatus) {
 function Client(code, name, onView, onStatus) {
   let peer, conn, dead = false, ready = false, at = 0, timer = 0, trying = 0;
   const saved = store.get('client'), attempt = store.get('join-attempt');
-  let token = saved?.code === code && validToken(saved.token) ? saved.token : attempt?.code === code && validToken(attempt.token) ? attempt.token : null;
+  let confirmed = saved?.code === code && validToken(saved.token);             // Sitz, an dem schon eine Ansicht ankam
+  let token = confirmed ? saved.token : attempt?.code === code && validToken(attempt.token) ? attempt.token : null;
   function open() {
     if (dead) return; ready = false; clearTimeout(timer); trying = Date.now(); at = 0; onStatus('wait');
     const old = peer; peer = conn = null; if (old) old.destroy();
@@ -328,8 +329,8 @@ function Client(code, name, onView, onStatus) {
         }
         if (d.t === 'new-seat' && stage === 'hello' && d.version === PROTOCOL) {
           // A host that cannot prove an established seat must never receive its reusable token.
-          // Even an enrollment interrupted before welcome/view could already have been approved.
-          if (validToken(token)) { failure('identity-mismatch'); return; }
+          // An unconfirmed attempt (denied, expired, interrupted) may ask again, but only with a fresh token.
+          if (confirmed) { failure('identity-mismatch'); return; }
           token = randomHex(16); store.set('join-attempt', { code, token });
           stage = 'enrolled'; at = Date.now(); c.send({ t: 'enroll', token }); return;
         }
@@ -338,7 +339,7 @@ function Client(code, name, onView, onStatus) {
         if (d.t === 'pong') { at = Date.now(); return; }
         if (d.t === 'view') {
           if (!welcomed || !validView(d.v, code)) { stop(false); onStatus(welcomed ? 'invalid-view' : 'update'); return; }
-          at = Date.now(); ready = true;
+          at = Date.now(); ready = true; confirmed = true;
           // Keep the recoverable enrollment token if saving the larger confirmed record fails.
           if (store.set('client', { code, name, token })) {
             const savedAttempt = store.get('join-attempt');

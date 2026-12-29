@@ -33,8 +33,11 @@ async function run() {
   assert.ok(!JSON.stringify(conn.sent).includes(token));
   const uncertain=setup(); uncertain.E.store.set('join-attempt',{code,token});
   const unknown=uncertain.client(code).conn; unknown.emit('data',{t:'new-seat',version:7});
-  assert.equal(uncertain.statuses.at(-1),'identity-mismatch','Ein bereits freigegebener Sitz könnte vor dem Empfang der Ansicht abgebrochen sein');
-  assert.equal(uncertain.E.store.get('join-attempt').token,token,'Kein vermeintlich neuer Gastgeber darf einen möglicherweise freigegebenen Sitz überschreiben');
+  // Unbestätigter Versuch (abgelehnt, abgelaufen, abgebrochen): neu anfragen ist erlaubt, das alte Token geht nie hinaus.
+  assert.ok(!uncertain.statuses.includes('identity-mismatch'), 'Ein Gast muss nach Ablehnung oder Abbruch neu anfragen können');
+  assert.equal(unknown.sent.at(-1).t,'enroll'); assert.notEqual(unknown.sent.at(-1).token,token);
+  assert.ok(!JSON.stringify(unknown.sent).includes(token));
+  assert.equal(uncertain.E.store.get('join-attempt').token,unknown.sent.at(-1).token);
   const quota=setup(), q=quota.client(code).conn; q.emit('data',{t:'new-seat',version:7});
   const candidate=quota.E.store.get('join-attempt').token; quota.setFail('jass-client');
   q.emit('data',{t:'welcome',version:7}); q.emit('data',{t:'view',v:base(quota.E,quota.E.newSchieber({mult:false}))});
