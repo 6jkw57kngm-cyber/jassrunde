@@ -1,0 +1,9 @@
+name: Jassrunde application source
+paths:
+  - engine.js
+  - cards.js
+  - net.js
+  - motion.js
+  - ui.js
+  - sw.js
+  - index.html
