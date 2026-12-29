@@ -6,15 +6,48 @@ let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4000); };
 const act = a => host ? host.act(a) : client && client.act(a);
 const nm = i => i === V.me ? 'Du' : V.seats[i].name;
-const awake = async () => { try { if (V && V.g !== 'lobby' && !document.hidden) lock = await navigator.wakeLock.request('screen'); } catch { } };
+let wakeBusy = false, wakeAgain = false;
+const wantsWake = () => V && V.g !== 'lobby' && !document.hidden;
+async function awake() {
+  if (wakeBusy) { wakeAgain = true; return; }
+  wakeBusy = true;
+  try {
+    if (!wantsWake()) {
+      const old = lock; lock = null;
+      if (old && !old.released) await old.release();
+    } else if (!lock || lock.released) {
+      const next = await navigator.wakeLock.request('screen');
+      if (!wantsWake()) { if (!next.released) await next.release(); }
+      else if (!next.released) {
+        lock = next;
+        next.addEventListener('release', () => { if (lock === next) lock = null; });
+      }
+    }
+  } catch { } finally {
+    wakeBusy = false;
+    if (wakeAgain) { wakeAgain = false; awake(); }
+  }
+}
 document.addEventListener('visibilitychange', awake);
+const storageWarning = document.createElement('p');
+storageWarning.id = 'storage-warning'; storageWarning.hidden = true;
+storageWarning.setAttribute('role', 'alert');
+document.body.insertBefore(storageWarning, app);
+function showStorageError() {
+  const message = store.error || '';
+  storageWarning.textContent = message; storageWarning.hidden = !message;
+  document.body.classList.toggle('storage-problem', !!message);
+}
+document.addEventListener('jass-storage-error', showStorageError);
+showStorageError();
 
 /* ---------- Start ---------- */
 const GAME_LIST = [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp'], ['hose', 'Hose abe']];
 const gameName = g => GAME_LIST.find(([x]) => x === g)?.[1];
 const lastGame = () => gameName(store.get('game')) ? store.get('game') : 'schieber';
+const pauseButton = '<button data-a="pause">Zur Startseite (später verbinden)</button>';
 function home(join = '') {
-  dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); pendingJoin = ''; pendingStart = null; host = client = V = null; hideSheet(); const h = store.get('host'), c = store.get('client');
+  dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); roundShown = ''; pendingJoin = ''; pendingStart = null; host = client = V = null; st = 'ok'; hideSheet(); awake(); const h = store.get('host'), c = store.get('client');
   app.innerHTML = `<div class="page start"><header><h1>Karten-Spiel</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
   <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[[7, -18], [17, -6], [23, 6], [32, 18]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div></div>
   <div class="col actions">${h && h.S ? `<button class="main" data-a="resume">${gameName(h.S.g) || 'Letzte Runde'} weiterspielen</button>` : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
@@ -27,6 +60,7 @@ function home(join = '') {
 const myName = () => { document.activeElement?.blur?.(); const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
 function status(s, x) {
   if (s === 'ok' && st === s && V) return;                                      // Gast: nicht vor jeder neuen Ansicht die alte nochmals zeichnen
+  const changed = s !== st;
   st = s;
   if (s === 'none') notFound = true; else if (s !== 'wait') notFound = false;         // bleibt stehen, während weiter gesucht wird
   if (s === 'full') { toast(x ? 'Dieses Spiel läuft schon' : 'Der Tisch ist voll'); home(); }
@@ -36,21 +70,30 @@ function status(s, x) {
   else if (s === 'update') { toast('Andere App-Version. Beide Geräte bitte neu laden.'); home(); }
   else if (s === 'invalid-view') { toast('Ungültige Spieldaten. Verbindung beendet.'); home(); }
   else if (s === 'code-conflict') { toast('Tischnummer belegt. Bitte den Tisch neu eröffnen.'); if (V) render(); }
-  else if (V) render(); 
+  else if (s === 'identity-mismatch' || s === 'auth-failed') {
+    dropFlyer(); clearFx(); clearTimeout(endTimer); roundShown = ''; V = null;
+    hideSheet(); awake(); connecting();
+  }
+  else if (V) { render(); if (changed && !V.host && atEnd() && sheetOpen && sheetLock && !confirmLeave) ending(); }
   else if (client) connecting();
 }
-const connecting = () => app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>Verbinde mit Tisch</p><div class="code">${esc(pendingJoin)}</div><p class="soft" role="status">${st === 'pending' ? 'Warte auf die Freigabe durch den Gastgeber.' : notFound ? '<b>Kein Tisch mit dieser Nummer gefunden.</b> Prüfe die Nummer, ich suche weiter.' : 'Beide Geräte brauchen Internet für den Verbindungsaufbau.'}</p><button data-a="quit">Abbrechen</button></div></div>`;
+const connecting = () => {
+  const failed = st === 'identity-mismatch' || st === 'auth-failed';
+  const note = st === 'identity-mismatch' ? 'Die Identität des Gastgebers stimmt nicht mit deiner gespeicherten Verbindung überein. Bitte kläre das mit dem Gastgeber und lass dir eine neue Tischnummer geben. Dein bisheriger Zugang bleibt erhalten.' : st === 'auth-failed' ? 'Die sichere Verbindung konnte nicht bestätigt werden. Bitte versuche es später erneut. Dein bisheriger Zugang bleibt erhalten.' : st === 'pending' ? 'Warte auf die Freigabe durch den Gastgeber.' : notFound ? '<b>Kein Tisch mit dieser Nummer gefunden.</b> Prüfe die Nummer, ich suche weiter.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : 'Beide Geräte brauchen Internet für den Verbindungsaufbau.';
+  const reset = st === 'identity-mismatch' && (store.get('client')?.code === pendingJoin || store.get('join-attempt')?.code === pendingJoin);
+  app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>${failed ? 'Verbindung abgelehnt' : 'Verbinde mit Tisch'}</p><div class="code">${esc(pendingJoin)}</div><p class="soft" role="status">${note}</p><button data-a="pause">${failed ? 'Zur Startseite' : 'Abbrechen'}</button>${reset ? '<button class="ghost" data-a="forget-guest">Gespeicherten Zugang entfernen</button>' : ''}</div></div>`;
+};
 function startHost(online, saved) {
   const n = myName(); // Ein gespeicherter Gast-Zugang bleibt unabhängig vom eigenen Spiel erhalten.
   host = Host(saved || { code: '', online, opt: { game: lastGame(), mult: false }, seats: [{ pid: PID, name: n }], S: null }, onView, status); host.push();
   if (!saved && !online && host.H.opt.game === 'sepp') { host.addBot(); host.addBot(); }   // allein: zwei Gegner; am Tisch kommen zuerst die Gäste
-  if (host.H.online) host.open(); awake();
+  if (host.H.online) host.open();
 }
-function startClient(code) { const n = myName(); pendingJoin = code; st = 'wait'; notFound = false; V = null; client = Client(code, n, onView, status); connecting(); awake(); }
+function startClient(code) { const n = myName(); pendingJoin = code; st = 'wait'; notFound = false; V = null; client = Client(code, n, onView, status); connecting(); }
 function onView(v) {
   const was = V; V = v; const key = v.g + v.round + v.turn + v.hand?.length + v.phase;
   if (!was || key !== onView.k) { sel = wishFor = tip = selMid = -1; tschau = false; } onView.k = key;
-  if (was && was.g === 'lobby' && v.g !== 'lobby') { hideSheet(); roundShown = ''; awake(); }
+  if (was && was.g === 'lobby' && v.g !== 'lobby') { hideSheet(); roundShown = ''; }
   if (v.g === 'lobby') { born.clear(); clearFx(); dealt = ''; }
   else if (was && was.g === v.g && was.round === v.round) {                      // was hat sich verändert?
     if (v.g === 'sepp') drawn = v.counts.map((n, p) => [p, n - was.counts[p]]).filter(([, n]) => n > 0);
@@ -59,7 +102,7 @@ function onView(v) {
       if (v.score[0] !== was.score[0] || v.score[1] !== was.score[1]) { gain = { from: was.score.slice(), d: v.score.map((x, i) => x - was.score[i]) }; born.set('gain', performance.now()); }
     }
   }
-  render();
+  awake(); render();
 }
 
 /* ---------- Lobby ---------- */
@@ -71,7 +114,7 @@ const seg = (k, v, list) => `<div class="seg">${list.map(([x, l, s]) => `<button
 let openRequests = 0;
 function lobby() {
   const sch = V.opt.game === 'schieber', four = V.opt.game !== 'sepp', row = i => { const s = V.seats[i]; return `<div class="seat ${swapSel === i ? 'sel' : ''}"><span>${esc(s.name)}${i === V.seat ? ' (du)' : s.bot ? ' <small class="soft">Computer</small>' : ''}${s.off ? ' <small class="soft">getrennt</small>' : ''}</span>${V.host && sch ? `<button data-a="swap" data-i="${i}">${swapSel === i ? 'Gewählt' : 'Tauschen'}</button>` : ''}${V.host && i !== V.seat && !(four && s.bot) ? `<button data-a="kick" data-i="${i}" aria-label="${esc(s.name)} entfernen">Entfernen</button>` : ''}</div>`; };
-  const note = st === 'ok' ? (V.host ? 'Nur mit Mitspielern teilen. Neue Gäste brauchen deine Freigabe.' : 'Du sitzt am Tisch.') : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : st === 'code-conflict' ? 'Tischnummer belegt. Bitte den Tisch verlassen und neu eröffnen.' : 'Verbinde …';
+  const note = st === 'ok' ? (V.host ? 'Nur mit Mitspielern teilen. Neue Gäste brauchen deine Freigabe.' : 'Du sitzt am Tisch.') : !V.host ? 'Verbindung zum Gastgeber unterbrochen. Ich versuche es weiter.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : st === 'code-conflict' ? 'Tischnummer belegt. Bitte den Tisch verlassen und neu eröffnen.' : 'Verbinde …';
   const head = V.online ? `<div class="slate tisch"><div><p class="soft">Tischnummer</p><div class="code">${esc(V.code || '····')}</div></div>${V.host ? '<button data-a="share" aria-label="Einladung teilen">Teilen</button>' : ''}<p class="soft">${note}</p></div>` : '<h1>Dein Tisch</h1>';
   // Listen nicht an den Anfang springen lassen, ausser es ist eine neue Beitrittsanfrage da
   const n = V.requests?.length || 0, parts = ['.scroll', '.setup', '.seats'], at = parts.map(q => n > openRequests ? 0 : $('.lobby ' + q)?.scrollTop || 0); openRequests = n;
@@ -82,7 +125,7 @@ function lobby() {
   <div class="col seats">${sch ? `<p class="team">Team 1</p>${row(0)}${row(2)}<p class="team">Team 2</p>${row(1)}${row(3)}` : V.seats.map((_, i) => row(i)).join('')}
   ${V.host && sch ? `<p class="soft">${swapSel < 0 ? 'Teams ändern: «Tauschen» bei zwei Spielern.' : 'Jetzt den zweiten Spieler wählen.'}</p>` : ''}
   ${!four && V.host && V.seats.length < 4 ? '<button data-a="bot">Computer dazunehmen</button>' : ''}${V.opt.game === 'hose' ? '<p class="soft">Vier Plätze, drei Einsätze pro Person.</p>' : ''}</div></div>
-  <div class="col end">${V.host ? (n ? '<button class="main" disabled>Offene Anfragen zuerst bearbeiten</button>' : '<button class="main" data-a="start">Karten geben</button>') : '<p class="soft">Der Gastgeber startet das Spiel.</p>'}<button class="ghost" data-a="quit">Tisch verlassen</button></div></div>`;
+  <div class="col end">${V.host ? (n ? '<button class="main" disabled>Offene Anfragen zuerst bearbeiten</button>' : '<button class="main" data-a="start">Karten geben</button>') : '<p class="soft">Der Gastgeber startet das Spiel.</p>' + pauseButton}<button class="ghost" data-a="quit">Tisch verlassen</button></div></div>`;
   parts.forEach((q, k) => { const e = $('.lobby ' + q); if (e) e.scrollTop = at[k]; });
 }
 
@@ -168,14 +211,15 @@ function render() {
   animate(hk, taken);
   afterRender(fe);
 }
+const atEnd = () => V && (V.phase === 'round' || V.phase === 'game');
 function afterRender(fe) {
   if (fe && fe.a) ($(`#app [data-a="${fe.a}"]${fe.i ? `[data-i="${fe.i}"]` : ''}`) || $('.hand button') || $('.menubtn'))?.focus({ preventScroll: true });
   speak();
   const rk = V.g + V.round + V.phase;
-  if (V.phase === 'round' || V.phase === 'game') {
+  if (atEnd()) {
     if (roundShown !== rk) {                                                    // erst den letzten Stich einziehen lassen
       roundShown = rk; clearTimeout(endTimer);
-      endTimer = setTimeout(() => { if (V && V.g + V.round + V.phase === rk) { ending(); if (won()) celebrate([0, 1, 2, 3].map(i => suitIcon(i, 26))); } }, calm.matches ? 0 : 800);
+      endTimer = setTimeout(() => { if (V && V.g + V.round + V.phase === rk && !confirmLeave) { ending(); if (won()) celebrate([0, 1, 2, 3].map(i => suitIcon(i, 26))); } }, calm.matches ? 0 : 800);
     }
   } else if (roundShown) { roundShown = ''; clearTimeout(endTimer); hideSheet(); }
 }
@@ -356,7 +400,8 @@ sheet.addEventListener('pointerdown', e => {                                    
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
 function ending() {
-  const go = l => V.host ? `<button class="main" data-a="next">${l}</button>` : '<p class="soft">Der Gastgeber gibt die nächsten Karten.</p>';
+  const go = l => V.host ? `<button class="main" data-a="next">${l}</button>` :
+    `${st === 'ok' ? '<p class="soft" role="status">Der Gastgeber gibt die nächsten Karten.</p>' : '<p class="soft" role="status">Verbindung zum Gastgeber unterbrochen. Ich versuche es weiter.</p>' + pauseButton}<button class="ghost" data-a="quit">Tisch verlassen</button>`;
   if (V.g === 'sepp') return showSheet(`<h2>${V.w === V.me ? 'Sepp! Du hast gewonnen' : `${esc(nm(V.w))} hat gewonnen`}</h2><table>${V.seats.map((s, i) => `<tr class="w"><td>${esc(nm(i))}</td><td>${V.wins[i]} ${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</td></tr>`).join('')}</table>${go('Nächste Runde')}`, true);
   if (V.g === 'hose') {
     const t = V.phase === 'game' ? (V.winner === V.me ? 'Du hast gewonnen!' : `${esc(nm(V.winner))} gewinnt`) : V.end === 'feuer' ? 'Füür im Dach!' : V.end === '31' ? 'Hose abe!' : 'Runde vorbei';
@@ -405,7 +450,12 @@ function showInstall() {                                                        
     + card('Android', 'mit Chrome', ['Website in Chrome öffnen.', 'Oben rechts auf die drei Punkte tippen.', '«Zum Startbildschirm hinzufügen» wählen.', 'Mit «Installieren» oder «Hinzufügen» bestätigen.'])
     + `</div></div><button class="main" data-a="close">Weiter zum Spiel</button>`);
 }
-const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="ask-end">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost ${confirmLeave ? 'warn' : ''}" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
+const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="ask-end">Spiel beenden, zurück zum Tisch</button>' : pauseButton}<button class="ghost" data-a="quit">Tisch verlassen</button>`);
+function askLeave() {
+  confirmLeave = true;
+  const note = V.host ? 'Deine Partie wird beendet und der Tisch geschlossen.' : 'Nur du verlässt den Tisch. Dein gespeicherter Gast-Zugang zu diesem Tisch wird entfernt.';
+  showSheet(`<h2>Tisch verlassen?</h2><p>${note}</p><button class="main" data-a="cancel-leave">Am Tisch bleiben</button><button class="ghost warn" data-a="leave">Tisch verlassen</button>`, atEnd());
+}
 
 const askEnd = () => showSheet(`<h2>Spiel beenden?</h2><p>Die laufende Partie und ihr Punktestand gehen verloren${V.online ? ', für alle am Tisch' : ''}.</p><button class="main" data-a="close">Weiterspielen</button><button class="ghost warn" data-a="lobby">Spiel beenden</button>`);
 
@@ -485,6 +535,7 @@ function confirmReplacement(title, message, fn) {
 function fresh(online) {
   const start = () => startHost(online);
   if (store.get('host')?.S) return confirmReplacement('Neue Runde beginnen?', 'Deine gespeicherte eigene Runde wird ersetzt. Du kannst sie stattdessen auf der Startseite weiterspielen.', start);
+  if (store.invalidKeys?.has('host')) return confirmReplacement('Neue Runde beginnen?', 'Deine gespeicherte eigene Runde konnte nicht gelesen werden. Wenn du fortfährst, wird der bisherige Spielstand ersetzt.', start);
   start();
 }
 function joinCode(code) {
@@ -509,7 +560,19 @@ const A = {
   swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
   async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Kartentisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Karten-Spiel', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },
   start: () => { hideSheet(); host.start(); }, next: () => { hideSheet(); host.next(); }, lobby: () => { hideSheet(); host.lobby(); },
-  quit() { if (V && V.g !== 'lobby' && !confirmLeave) { confirmLeave = true; return menu(); } if (host) host.close(); if (client) client.close(); home(); },
+  quit() { if (V && V.g !== 'lobby') return askLeave(); if (!V && client) return A.pause(); A.leave(); },
+  'cancel-leave'() { confirmLeave = false; if (atEnd()) ending(); else if (V) menu(); else hideSheet(); },
+  leave() { if (host) host.close(); if (client) client.close(); home(); },
+  pause() { if (client) client.close(false); home(); },
+  'forget-guest'() {
+    if (st !== 'identity-mismatch') return;
+    const code = pendingJoin;
+    confirmReplacement('Gespeicherten Zugang entfernen?', 'Du verlierst die Möglichkeit, deinen bisherigen Platz an diesem Tisch wieder einzunehmen. Frage zuerst beim Gastgeber nach. Deine eigene gespeicherte Runde bleibt erhalten.', () => {
+      client?.close(false);
+      for (const key of ['client', 'join-attempt']) if (store.get(key)?.code === code) store.set(key, null);
+      home(code);
+    });
+  },
   hcard: d => chooseSwap(+d.i, -1), mcard: d => chooseSwap(-1, +d.i),
   swapall: () => act({ t: 'swapall' }), knock: () => act({ t: 'knock' }), stay: () => act({ t: 'stay' }), keep: () => act({ t: 'keep' }), redeal: () => act({ t: 'redeal' }),
   mode: d => act({ t: 'mode', m: +d.i }), shove: () => act({ t: 'shove' }),

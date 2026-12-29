@@ -186,9 +186,12 @@ function botSchieber(S, p) {
 /* ---------- Tschau Sepp ---------- */
 function newSepp(n) { const S = { g: 'sepp', n, wins: Array(n).fill(0), start: rnd(n) - 1, round: 0 }; dealSepp(S); return S; }
 function dealSepp(S) {
-  const d = deck(); S.hands = Array.from({ length: S.n }, () => sortHand(d.splice(0, 7)));
-  const i = d.findIndex(c => [0, 3, 6, 7].includes(rank(c)));                 // Startkarte ohne Sonderwirkung
-  S.pile = d.splice(i, 1); S.stock = d; S.start = (S.start + 1) % S.n;
+  const d = deck(), ordinary = c => [0, 3, 6, 7].includes(rank(c));
+  // Startkarte vor dem Geben reservieren; normalerweise aus dem verbleibenden Stapel.
+  const i = d.findIndex((c, j) => j >= S.n * 7 && ordinary(c));
+  S.pile = d.splice(i < 0 ? d.findIndex(ordinary) : i, 1);
+  S.hands = Array.from({ length: S.n }, () => sortHand(d.splice(0, 7)));
+  S.stock = d; S.start = (S.start + 1) % S.n;
   Object.assign(S, { round: S.round + 1, phase: 'play', turn: S.start, wish: -1, pend: 0, again: false, drew: false, note: '', noteP: -1, w: -1, idle: 0, dir: 1 });
 }
 // Nächster Platz in Spielrichtung; jeder Banner dreht sie (ohne dir: Spielstand aus einer älteren Version)
@@ -329,7 +332,7 @@ function viewHose(S, p) {
 function viewOf(S, p) {
   if (S.g === 'hose') return viewHose(S, p);
   const V = { g: S.g, phase: S.phase, me: p, turn: S.turn, hand: S.hands[p].slice(), counts: S.hands.map(h => h.length), round: S.round, note: S.note, noteP: S.noteP ?? -1 };
-  if (S.g === 'schieber') Object.assign(V, { target: S.target, mult: S.mult, score: S.score, fore: S.fore, shoved: S.shoved, mode: S.mode, by: S.by ?? -1, table: S.table, lead: S.lead, tw: S.tw ?? -1, played: S.played, won: S.won, rp: S.rp, weisP: S.weisP, stoeckP: S.stoeckP, said: S.said, last: S.last, match: S.match ?? -1, winner: S.winner ?? -1, myWeis: S.weis[p].map(w => ({ n: weisName(w), pts: w.pts })), legal: S.phase === 'play' && S.turn === p ? legal(S.hands[p], S.table, S.mode) : [] });
-  else Object.assign(V, { top: S.pile[S.pile.length - 1], under: S.pile.slice(-4, -1), stock: S.stock.length, wish: S.wish, pend: S.pend, again: S.again, drew: S.drew, wins: S.wins, w: S.w, dir: S.dir === -1 ? -1 : 1, legal: S.phase === 'play' && S.turn === p ? legalSepp(S, S.hands[p]) : [] });
+  if (S.g === 'schieber') Object.assign(V, { target: S.target, mult: S.mult, score: S.score.slice(), fore: S.fore, shoved: S.shoved, mode: S.mode, by: S.by ?? -1, table: S.table.slice(), lead: S.lead, tw: S.tw ?? -1, played: S.played.map(x => ({ ...x })), won: S.won.slice(), rp: S.rp.slice(), weisP: S.weisP.slice(), stoeckP: S.stoeckP.slice(), said: S.said && S.said.map(w => ({ ...w, cards: w.cards.slice() })), last: S.last && { ...S.last, cards: S.last.cards.slice() }, match: S.match ?? -1, winner: S.winner ?? -1, myWeis: S.weis[p].map(w => ({ n: weisName(w), pts: w.pts })), legal: S.phase === 'play' && S.turn === p ? legal(S.hands[p], S.table, S.mode) : [] });
+  else Object.assign(V, { top: S.pile[S.pile.length - 1], under: S.pile.slice(-4, -1), stock: S.stock.length, wish: S.wish, pend: S.pend, again: S.again, drew: S.drew, wins: S.wins.slice(), w: S.w, dir: S.dir === -1 ? -1 : 1, legal: S.phase === 'play' && S.turn === p ? legalSepp(S, S.hands[p]) : [] });
   return V;
 }

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { webcrypto, createHmac } = require('node:crypto');
 const src = ['engine.js', 'net.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 
 function setup() {
@@ -11,7 +12,7 @@ function setup() {
   class Connection {
     constructor() { this.handlers = {}; this.sent = []; this.open = true; }
     on(event, fn) { this.handlers[event] = fn; }
-    emit(event, value) { this.handlers[event]?.(value); }
+    emit(event, value) { return this.handlers[event]?.(value); }
     send(message) { if (this.open) this.sent.push(JSON.parse(JSON.stringify(message))); }
     close() { this.open = false; this.emit('close'); }
   }
@@ -23,7 +24,7 @@ function setup() {
   math.random = () => 0;
   const ctx = vm.createContext({
     Math: math, Peer, URLSearchParams,
-    crypto: { getRandomValues: a => a.fill(1) },
+    crypto: { getRandomValues: a => a.fill(1), subtle: webcrypto.subtle }, TextEncoder,
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     location: { search: '' },
     document: { addEventListener() {}, removeEventListener() {} },
@@ -44,18 +45,29 @@ function setup() {
 
 const guestA = 'a'.repeat(24), guestB = 'b'.repeat(24), guestC = 'c'.repeat(24);
 const tokenFor = pid => pid[0].repeat(32);
-const join = (conn, pid, token = tokenFor(pid)) => conn.emit('data', { t: 'join', version: 6, pid, token, name: pid[0] });
+const join = async (conn, pid, token = tokenFor(pid)) => {
+  const at = conn.sent.length, nonce = '2'.repeat(32);
+  await conn.emit('data', { t: 'hello', version: 7, pid, nonce, name: pid[0] });
+  const reply = conn.sent[at];
+  if (reply?.t === 'new-seat') await conn.emit('data', { t: 'enroll', token });
+  if (reply?.t === 'challenge') {
+    const proof = createHmac('sha256', Buffer.from(token, 'hex')).update(['jassrunde-v7','guest','1234',pid,nonce,reply.nonce].join('|')).digest('hex');
+    await conn.emit('data', { t: 'proof', proof });
+  }
+};
 const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schieber');
+
+async function run() {
 
 {
   const { E, host, peers, Connection, requests } = setup();
   const peer = peers.at(-1); peer.emit('open');
   const a = new Connection(); peer.emit('connection', a);
-  join(a, 'invalid'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
-  join(a, guestA); assert.equal(a.sent.at(-1).t, 'pending'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
-  host.approve(requests()[0].id); join(a, guestB);
+  await join(a, 'invalid'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
+  await join(a, guestA); assert.equal(a.sent.at(-1).t, 'pending'); assert.equal(host.H.seats.filter(s => !s.bot).length, 1);
+  host.approve(requests()[0].id); await join(a, guestB);
   assert.equal(host.H.seats.filter(s => !s.bot).length, 2, 'Eine Verbindung darf nicht zwei Plätze belegen');
-  const b = new Connection(); peer.emit('connection', b); join(b, guestB); assert.equal(b.sent.at(-1).t, 'pending');
+  const b = new Connection(); peer.emit('connection', b); await join(b, guestB); assert.equal(b.sent.at(-1).t, 'pending');
   host.start(); assert.equal(host.H.S, null, 'Start mit offener Anfrage gesperrt'); host.approve(requests()[0].id);
   assert.equal(host.H.seats.filter(s => !s.bot).length, 3, 'Ein weiterer echter Gast muss beitreten können');
   host.start();
@@ -67,14 +79,14 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   assert.ok(!JSON.stringify(views(b)[0].v).includes(tokenFor(guestA)), 'Keine geheimen Sitz-Tokens in Gastansicht');
   assert.notEqual(views(a)[0].v.me, views(b)[0].v.me);
   assert.equal(new Set([...views(a)[0].v.hand, ...views(b)[0].v.hand]).size, 18);
-  join(a, guestB);
+  await join(a, guestB);
   host.push();
   assert.ok(views(a).every(m => m.v.me === views(a)[0].v.me), 'Auch nach einem zweiten Join darf nur die eigene Hand sichtbar sein');
   assert.equal(b.open, true, 'Ein zweiter Join darf den anderen Gast nicht trennen');
-  const rejected = new Connection(); peer.emit('connection', rejected); join(rejected, guestC);
+  const rejected = new Connection(); peer.emit('connection', rejected); await join(rejected, guestC);
   assert.equal(rejected.sent.at(-1).t, 'full', 'Neue Gäste nach Spielbeginn bleiben gesperrt');
-  const forged = new Connection(); peer.emit('connection', forged); join(forged, guestA, 'f'.repeat(32)); assert.equal(forged.sent.at(-1).t, 'denied', 'Falsches Sitz-Token'); assert.equal(a.open, true);
-  const reconnect = new Connection(); peer.emit('connection', reconnect); join(reconnect, guestA);
+  const forged = new Connection(); peer.emit('connection', forged); await join(forged, guestA, 'f'.repeat(32)); assert.equal(forged.sent.at(-1).t, 'denied', 'Falsches Sitz-Token'); assert.equal(a.open, true);
+  const reconnect = new Connection(); peer.emit('connection', reconnect); await join(reconnect, guestA);
   assert.equal(a.open, false, 'Wiederverbinden ersetzt die alte Verbindung');
   assert.equal(views(reconnect)[0].v.me, views(a)[0].v.me);
   assert.deepEqual(views(reconnect)[0].v.hand, views(a)[0].v.hand);
@@ -157,7 +169,7 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
 {
   const { host, peers, Connection, timers, statuses, retry, requests } = setup();
   const first = peers.at(-1); first.emit('open');
-  const guest = new Connection(); first.emit('connection', guest); join(guest, guestA); host.approve(requests()[0].id);
+  const guest = new Connection(); first.emit('connection', guest); await join(guest, guestA); host.approve(requests()[0].id);
   for (let i = 0; i < 4; i++) {
     peers.at(-1).emit('error', { type: 'unavailable-id' }); retry();
     assert.equal(host.H.code, '1234', 'Bei bestehenden Gästen bleibt die Nummer für Wiederverbindungen erhalten');
@@ -174,7 +186,7 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   const old = new Connection(); p.emit('connection', old);
   old.emit('data', { t: 'join', pid: guestA, name: 'Alt' });
   assert.equal(old.sent.at(-1).t, 'update');
-  const a = new Connection(); p.emit('connection', a); join(a, guestA);
+  const a = new Connection(); p.emit('connection', a); await join(a, guestA);
   assert.equal(requests().length, 1);
   host.deny(requests()[0].id);
   assert.equal(a.sent.at(-1).t, 'denied');
@@ -182,3 +194,5 @@ const views = conn => conn.sent.filter(m => m.t === 'view' && m.v.g === 'schiebe
   assert.equal(requests().length, 0);
   console.log('Regression OK: alte Protokolle und abgelehnte Gäste');
 }
+}
+run().catch(e => { console.error(e); process.exitCode = 1; });

@@ -68,6 +68,9 @@ input::placeholder{color:var(--soft);opacity:1}
 
 /* Oberer Rand: unter Notch oder Dynamic Island bleiben, auch wenn die Tastatur die Seite verschoben hat */
 :root{--top:env(safe-area-inset-top,0px)}body{position:fixed;inset:0}#app{position:absolute;inset:0;height:auto}
+body.storage-problem{display:flex;flex-direction:column}
+body.storage-problem #app{position:relative;inset:auto;height:auto;min-height:0;flex:1;padding-top:0}
+#storage-warning{position:relative;z-index:25;flex:none;padding:calc(var(--top) + 6px) 12px 8px;background:var(--ink);color:var(--dark);font-size:14px;font-weight:700;text-align:center}
 
 /* ---------- Filz unter der Lampe: der Hintergrund, den das Glas zeigt. Licht in den vier Jassfarben ---------- */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:

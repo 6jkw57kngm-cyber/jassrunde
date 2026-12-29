@@ -20,12 +20,12 @@ PeerJS 1.5.4 ist unter der MIT-Lizenz eingebunden (`peerjs-LICENSE.txt`).
 ## Neue Tischverbindungen und gespeicherte Runden
 
 Neue Tischcodes haben sechs Ziffern; ältere gespeicherte Tische mit vier Ziffern bleiben möglich.
-Neue Gäste müssen vom Gastgeber bestätigt werden. Ein privates Token schützt den Sitz bei der Wiederverbindung. Gastgeber und Gäste benötigen dieselbe aktuelle App-Version. Der Gastgeber führt das Spiel; die Web-App ist für gemeinsames Freizeitspiel, nicht für Spiele mit Geldeinsatz vorgesehen.
+Neue Gäste müssen vom Gastgeber bestätigt werden. Bei der ersten Verbindung gilt der Tischcode als Einladung; beim Wiederverbinden weisen Gastgeber und Gast mit zufälligen Challenges gegenseitig den Besitz des privaten Sitz-Tokens nach, ohne dieses erneut zu übertragen. Ein Wiederverbindungstoken wird nicht an einen anderen Tischinhaber übermittelt. Ist der Sitz nicht mehr beim ursprünglichen Gastgeber gespeichert, muss der Gast die bisherige Verbindung ausdrücklich vergessen oder einen neuen Tischcode verwenden. Gastgeber und Gäste müssen dieselbe aktuelle App-Version (Protokoll 7) laden. Der Gastgeber führt das Spiel; die Web-App ist für gemeinsames Freizeitspiel, nicht für Spiele mit Geldeinsatz vorgesehen.
 
-Eine eigene gespeicherte Runde bleibt beim Gastbeitritt erhalten. Ein neues eigenes Spiel erfordert vor dem Überschreiben eine ausdrückliche Bestätigung. Auch ein fehlgeschlagener Tischwechsel behält die bisherige gespeicherte Verbindung.
+Eine eigene gespeicherte Runde bleibt beim Gastbeitritt erhalten. Ein neues eigenes Spiel erfordert vor dem Überschreiben eine ausdrückliche Bestätigung. Auch ein fehlgeschlagener Tischwechsel behält die bisherige gespeicherte Verbindung. Ungültige oder nicht speicherbare Spielstände werden gemeldet; ungültige Daten werden beim Lesen nicht gelöscht. Gäste können den Rundendialog auch bei einem Verbindungsverlust verlassen und später zurückkehren.
 
 ## Qualität und Offline
 
 Der Service Worker installiert zusammengehörige App-Ressourcen in einem Versionscache. Nach dem Online-Erstladen kann allein auch ohne Verbindung gespielt werden; Multiplayer benötigt PeerJS-Signalisierung. Bei einer neuen Veröffentlichung App neu laden.
 
-`node test.js` führt Regel-, Kartensatz-, Protokoll-, Cache- und Regressionstests aus. GitHub Actions führt diese zusätzlich bei Push und Pull Request aus.
+`node test.js` führt Regel-, Kartensatz-, Protokoll-, Cache-, UI- und Regressionstests aus. Nach Änderungen an App-Shell-Dateien `node update-cache-version.js` ausführen und `sw.js` mitcommitten; `node update-cache-version.js --check` und GitHub Actions erkennen eine nicht aktualisierte Cache-Version. GitHub Actions führt die Tests zusätzlich bei Push und Pull Request aus.

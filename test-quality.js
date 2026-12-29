@@ -20,7 +20,7 @@ const ctx = vm.createContext({
   setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
   document: { addEventListener() {}, removeEventListener() {} }, location: { search: '?peer=external.invalid:9000' }
 });
-const E = vm.runInContext(source + '\n;({validView,validCode,validAction,validJoin,peerOpt,newCode,Client,store,viewOf,newSchieber,actSchieber,stepSchieber,dealSchieber,legal,newSepp,actSepp,botSepp,dealSepp})',ctx);
+const E = vm.runInContext(source + '\n;({validView,validCode,validAction,validJoin,peerOpt,newCode,Client,store,PID,viewOf,newSchieber,actSchieber,stepSchieber,dealSchieber,legal,newSepp,actSepp,botSepp,dealSepp})',ctx);
 assert.equal(E.peerOpt().secure,true);
 assert.equal(E.peerOpt().host,undefined,'URL darf Peer-Server nicht umschalten');
 assert.ok(E.validCode('1234') && E.validCode('123456') && !E.validCode('12345'));
@@ -65,20 +65,25 @@ assert.ok(!E.validView({...baseView,score:['100',0]},'123456'));
 assert.ok(!E.validView({...baseView,table:[1,1]},'123456'));
 assert.ok(!E.validView({...baseView,seats:baseView.seats.map(s=>({...s,name: '<x>'.repeat(10)}))},'123456'));
 console.log('Qualität OK: Spielansichten aller Phasen und Nachrichtenvalidierung');
-const hostBefore={S:{round:42},code:'111111'};
+const hostBefore=JSON.parse(JSON.stringify({ S:{...E.newSchieber({mult:false}),round:42},code:'111111',online:true,opt:{game:'schieber',mult:false},seats:[{pid:E.PID,name:'Host'},...['A','B','C'].map(name=>({name,bot:true}))] }));
 E.store.set('host',hostBefore);E.store.set('client',{code:'222222',name:'Alter Tisch',token:'f'.repeat(32)});
 const status=[], client=E.Client('123456','Gast',()=>{},s=>status.push(s));
 const p=peers.at(-1);p.emit('open');p.conn.emit('open');
-assert.equal(p.conn.sent[0].version,6);
+assert.equal(p.conn.sent[0].version,7);
 assert.equal(E.store.get('client').code,'222222','Unbestätigter Wechsel verändert gespeicherten Tisch nicht');
+p.conn.emit('data',{t:'new-seat',version:7});
 p.conn.emit('data',{t:'pending'});
 assert.equal(status.at(-1),'pending');
 assert.equal(E.store.get('host').S.round,42);
 p.conn.emit('data',{t:'denied'});
 assert.equal(E.store.get('client').code,'222222');
+// An interrupted enrollment can already have been approved; only an explicit reset discards it.
+assert.equal(E.store.get('join-attempt').code,'123456');
+E.store.set('join-attempt',null);
 const next=E.Client('123456','Gast',()=>{},s=>status.push(s));
 const p2=peers.at(-1);p2.emit('open');p2.conn.emit('open');
-p2.conn.emit('data',{t:'welcome',version:6});
+p2.conn.emit('data',{t:'new-seat',version:7});
+p2.conn.emit('data',{t:'welcome',version:7});
 p2.conn.emit('data',{t:'view',v:baseView});
 assert.equal(status.at(-1),'ok');
 assert.equal(E.store.get('client').code,'123456');

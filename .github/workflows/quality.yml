@@ -15,6 +15,8 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: |
-          for file in engine.js cards.js net.js motion.js ui.js sw.js; do node --check "$file"; done
+          for file in engine.js cards.js net.js motion.js ui.js sw.js update-cache-version.js test-cache-version.js; do node --check "$file"; done
+      - name: Check generated cache version
+        run: node update-cache-version.js --check
       - name: Run game and regression tests
         run: node test.js
