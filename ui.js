@@ -2,8 +2,8 @@
 const $ = q => document.querySelector(q), app = $('#app'), sheet = $('#sheet');
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 let pendingJoin = '', pendingStart = null;
-let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, selMid = -1, lastTable = '', drawn = [], reveal = false, gain = null, endTimer = 0, roundShown = '', confirmLeave = false, lock = null, tt = 0, F = null, swept = '', dealt = '', noClick = false;
-const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2600); };
+let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip = -1, tschau = false, swapSel = -1, selMid = -1, lastTable = '', drawn = [], reveal = false, gain = null, endTimer = 0, roundShown = '', confirmLeave = false, notFound = false, lock = null, tt = 0, F = null, swept = '', dealt = '', noClick = false;
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4000); };
 const act = a => host ? host.act(a) : client && client.act(a);
 const nm = i => i === V.me ? 'Du' : V.seats[i].name;
 const awake = async () => { try { if (V && V.g !== 'lobby' && !document.hidden) lock = await navigator.wakeLock.request('screen'); } catch { } };
@@ -28,6 +28,7 @@ const myName = () => { document.activeElement?.blur?.(); const n = cleanName($('
 function status(s, x) {
   if (s === 'ok' && st === s && V) return;                                      // Gast: nicht vor jeder neuen Ansicht die alte nochmals zeichnen
   st = s;
+  if (s === 'none') notFound = true; else if (s !== 'wait') notFound = false;         // bleibt stehen, während weiter gesucht wird
   if (s === 'full') { toast(x ? 'Dieses Spiel läuft schon' : 'Der Tisch ist voll'); home(); }
   else if (s === 'bye') { toast('Der Tisch wurde geschlossen'); home(); }
   else if (s === 'denied') { toast('Der Gastgeber hat den Beitritt nicht bestätigt.'); home(); }
@@ -35,18 +36,17 @@ function status(s, x) {
   else if (s === 'update') { toast('Andere App-Version. Beide Geräte bitte neu laden.'); home(); }
   else if (s === 'invalid-view') { toast('Ungültige Spieldaten. Verbindung beendet.'); home(); }
   else if (s === 'code-conflict') { toast('Tischnummer belegt. Bitte den Tisch neu eröffnen.'); if (V) render(); }
-  else if (s === 'none' && !V) toast('Kein Tisch mit dieser Nummer gefunden, ich suche weiter');
   else if (V) render(); 
   else if (client) connecting();
 }
-const connecting = () => app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>Verbinde mit Tisch</p><div class="code">${esc(pendingJoin)}</div><p class="soft">${st === 'pending' ? 'Warte auf die Freigabe durch den Gastgeber.' : 'Beide Geräte brauchen Internet für den Verbindungsaufbau.'}</p><button data-a="quit">Abbrechen</button></div></div>`;
+const connecting = () => app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>Verbinde mit Tisch</p><div class="code">${esc(pendingJoin)}</div><p class="soft" role="status">${st === 'pending' ? 'Warte auf die Freigabe durch den Gastgeber.' : notFound ? '<b>Kein Tisch mit dieser Nummer gefunden.</b> Prüfe die Nummer, ich suche weiter.' : 'Beide Geräte brauchen Internet für den Verbindungsaufbau.'}</p><button data-a="quit">Abbrechen</button></div></div>`;
 function startHost(online, saved) {
   const n = myName(); // Ein gespeicherter Gast-Zugang bleibt unabhängig vom eigenen Spiel erhalten.
   host = Host(saved || { code: '', online, opt: { game: lastGame(), mult: false }, seats: [{ pid: PID, name: n }], S: null }, onView, status); host.push();
   if (!saved && !online && host.H.opt.game === 'sepp') { host.addBot(); host.addBot(); }   // allein: zwei Gegner; am Tisch kommen zuerst die Gäste
   if (host.H.online) host.open(); awake();
 }
-function startClient(code) { const n = myName(); pendingJoin = code; st = 'wait'; V = null; client = Client(code, n, onView, status); connecting(); awake(); }
+function startClient(code) { const n = myName(); pendingJoin = code; st = 'wait'; notFound = false; V = null; client = Client(code, n, onView, status); connecting(); awake(); }
 function onView(v) {
   const was = V; V = v; const key = v.g + v.round + v.turn + v.hand?.length + v.phase;
   if (!was || key !== onView.k) { sel = wishFor = tip = selMid = -1; tschau = false; } onView.k = key;
@@ -112,7 +112,7 @@ function prompt() {
   }
   if (!mine) return `${esc(nm(V.turn))} ${V.phase === 'trump' ? 'wählt Trumpf' : 'ist dran'}`;
   if (V.phase === 'trump') return V.shoved ? 'Geschoben: Du bestimmst' : 'Du bestimmst';
-  if (wishFor >= 0) return 'Welche Farbe wünschst du?';
+  if (wishFor >= 0) return 'Welche Farbe?';
   if (sel >= 0) return V.g === 'sepp' ? 'Nochmals tippen' : 'Nochmals tippen oder hochziehen';
   if (V.g === 'sepp') return V.pend ? (V.legal.length ? `7 legen oder ${V.pend} ziehen` : `Du musst ${V.pend} ziehen`) : V.again ? (V.hand.length ? 'Ass: Du legst nochmals' : 'Ass decken: Zieh eine Karte') : V.legal.length ? 'Du bist dran' : 'Keine passende Karte';
   return V.table.length ? 'Du bist dran' : 'Du spielst aus';
@@ -142,15 +142,15 @@ function render() {
     if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
   } else {
     if (render.top !== V.top && !(F && F.c === V.top)) born.set('t' + V.round + ':' + V.top, performance.now());
-    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish" role="img" aria-label="Gewünschte Farbe: ${SUITS[V.wish]}">${suitIcon(V.wish, 40)}<span aria-hidden="true"><b>${SUITS[V.wish]}</b><small>gewünscht</small></span></div>` : ''}`; render.top = V.top;
+    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew && wishFor < 0 ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish" role="img" aria-label="Gewünschte Farbe: ${SUITS[V.wish]}">${suitIcon(V.wish, 40)}<span aria-hidden="true"><b>${SUITS[V.wish]}</b><small>gewünscht</small></span></div>` : ''}`; render.top = V.top;
     if (V.seats.length > 2) mid += `<div class="dir ${V.dir < 0 ? 'cw' : ''}" role="img" aria-label="Spielrichtung: ${V.dir < 0 ? 'im' : 'gegen den'} Uhrzeigersinn">${DIR_ICON}<small aria-hidden="true">Richtung</small></div>`;
     if (wishFor >= 0) mid += `<div class="panel ask"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
   const lastBtn = sch && V.phase === 'play' && V.last ? '<button class="lastbtn" data-a="last" aria-label="Letzter Stich">Letzter<br>Stich</button>' : '';
   const btn = (sch ? `${V.phase === 'play' && mine ? '<button data-a="tip">Tipp</button>' : ''}`
-    : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`) + (sel >= 0 && wishFor < 0 && canPlay(sel) ? selectedPlayButton() : '') + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
+    : `${canAnnounceTschau(V) ? `<button class="tschau" data-a="tschau" aria-pressed="${tschau}">Tschau!</button>` : ''}${wishFor >= 0 ? '<button data-a="wish-cancel">Zurück</button>' : mine ? V.drew ? '<button data-a="pass">Weiter</button>' : `<button class="${V.legal.length ? '' : 'main'}" data-a="draw">${V.pend ? V.pend + ' ziehen' : 'Ziehen'}</button>` : ''}`) + (sel >= 0 && wishFor < 0 && canPlay(sel) ? selectedPlayButton() : '') + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
   const tricks = t => V.mode >= 0 ? `<small>${V.won[t]} ${V.won[t] === 1 ? 'Stich' : 'Stiche'}</small>` : '';
-  const score = sch ? `<div>Wir<b data-t="${us}">${V.score[us]}</b>${tricks(us)}</div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b data-t="${1 - us}">${V.score[1 - us]}</b>${tricks(1 - us)}</div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b></div>`).join('');
+  const score = sch ? `<div>Wir<b data-t="${us}">${V.score[us]}</b>${tricks(us)}</div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b data-t="${1 - us}">${V.score[1 - us]}</b>${tricks(1 - us)}</div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b><small>${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</small></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
   const pool = {}; for (const e of app.querySelectorAll('.game svg[data-f]')) (pool[e.dataset.f] ||= []).push(e);   // gezeichnete Karten weiterverwenden: kein Flackern
   const taken = sch && V.last && !V.table.length ? [...app.querySelectorAll('.table .tc[data-c]')].map(e => { const [x, y] = middle(e); return { x, y, w: e.offsetWidth, a: parseFloat(e.style.getPropertyValue('--a')) || 0, html: e.innerHTML }; }) : [];
@@ -164,7 +164,7 @@ function render() {
   <div class="table">${inAct ? '' : menuBtn}${lastBtn}${pl}${mid}</div><div class="act">${inAct ? menuBtn : ''}<p>${prompt()}</p>${btn}</div>
    <div class="hand ${longHand ? 'long' : ''} ${tall ? 'tall' : ''} ${mine && V.phase === 'play' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${hand}</div>${said}</div>`;
   for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
-  $('.hand').scrollLeft = scroll; dealt = hk; if (mine) $('.act p').classList.add('mine'); placeFlyer();
+  $('.hand').scrollLeft = scroll; dealt = hk; if (mine) $('.act p').classList.add('mine'); if (sch) fitTrick(); placeFlyer();
   animate(hk, taken);
   afterRender(fe);
 }
@@ -180,6 +180,23 @@ function afterRender(fe) {
   } else if (roundShown) { roundShown = ''; clearTimeout(endTimer); hideSheet(); }
 }
 const XY = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]];
+/* Alle vier Stichkarten bleiben auf dem Tisch: ist er niedrig (Querformat, kleine Geräte), rücken oben und unten
+   zusammen und die Seiten weiter auseinander; reicht auch das nicht, werden die Karten kleiner. */
+function fitTrick() {
+  const table = $('.table'), h = table.clientHeight, box = table.getBoundingClientRect();
+  let tw = parseFloat($('.game').style.getPropertyValue('--tw'));
+  const head = $('.table .p2 span')?.getBoundingClientRect();                                      // Name des Partners direkt über dem Stich?
+  const top = head && Math.abs(head.left + head.width / 2 - box.left - box.width / 2) < tw ? head.bottom - box.top : 0;
+  const room = h - top - 4; if (room < tw * 2.15) { tw = room / 2.15; table.style.setProperty('--tw', tw + 'px'); }
+  const y = Math.max(.2, Math.min(.62, (room / tw - 1.65) / 2.5));                                // 1.65: Kartenhöhe samt Drehung
+  const side = $('.table .p1 span')?.getBoundingClientRect();                                      // seitlich nicht unter die Namen schieben
+  const x = Math.max(.72, Math.min(.72 + (.62 - y) * .9, side ? (side.left - box.left - box.width / 2) / tw - .56 : 9));
+  const half = tw * (.825 + 1.25 * y), mid = Math.min(Math.max(h * .51, top + half), h - half - 2);
+  for (const e of table.querySelectorAll('.tc[data-s]')) {
+    const [dx, dy] = XY[placeOf(+e.dataset.s)];
+    e.style.top = mid + 'px'; e.style.setProperty('--x', Math.sign(dx) * x * tw + 'px'); e.style.setProperty('--y', Math.sign(dy) * y * 1.25 * tw + 'px');
+  }
+}
 const DIR_ICON = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';   // gegen den Uhrzeigersinn, .cw spiegelt
 const MENU_BTN = '<button class="menubtn" data-a="menu" aria-label="Menü"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"><path d="M3 5H19M3 11H19M3 17H19"/></svg></button>';
 
@@ -373,6 +390,11 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <li>31 («Hose abe») wird sofort aufgedeckt und beendet die Runde.</li>
 <li>Füür im Dach: Drei Asse beenden die Runde sofort, alle anderen verlieren einen Einsatz.</li>
 <li>Die tiefste Punktzahl verliert einen von drei Einsätzen, bei Gleichstand alle Tiefsten. Ohne Einsatz schwimmst du, beim nächsten Verlieren bist du draussen. Müssten alle miteinander raus, zählt die Runde nicht.</li></ul><p class="soft">Kartenbilder: Swiss Minimal Edition: eigenständige Deutschschweizer SVG-Karten mit reduzierten Farbzeichen und vektorisierten Hoffiguren.</p></div><button class="main" data-a="close">Schliessen</button>`;
+function showRules() {                                                          // beim Spiel öffnen, das gerade läuft oder gewählt ist
+  const g = V ? V.g === 'lobby' ? V.opt.game : V.g : lastGame(); showSheet(RULES);
+  const box = sheet.querySelector('.rules'), head = [...box.querySelectorAll('h3')].find(h => h.textContent === gameName(g));
+  if (head) box.scrollTop += head.getBoundingClientRect().top - box.getBoundingClientRect().top;
+}
 const menu = () => showSheet(`<h2>Menü</h2>${V.online ? `<p class="soft">Tischnummer ${esc(V.code)}</p>` : ''}<button class="main" data-a="close">Weiterspielen</button><button data-a="rules">Spielregeln</button>${V.host ? '<button data-a="ask-end">Spiel beenden, zurück zum Tisch</button>' : ''}<button class="ghost ${confirmLeave ? 'warn' : ''}" data-a="quit">${confirmLeave ? 'Wirklich verlassen?' : 'Tisch verlassen'}</button>`);
 
 const askEnd = () => showSheet(`<h2>Spiel beenden?</h2><p>Die laufende Partie und ihr Punktestand gehen verloren${V.online ? ', für alle am Tisch' : ''}.</p><button class="main" data-a="close">Weiterspielen</button><button class="ghost warn" data-a="lobby">Spiel beenden</button>`);
@@ -471,7 +493,7 @@ const A = {
   requests: requestSheet,
   approve: d => { if (sheetOpen) hideSheet(); host?.approve(+d.i); },
   deny: d => { if (sheetOpen) hideSheet(); host?.deny(+d.i); },
-  rules: () => showSheet(RULES), close: hideSheet, menu, 'ask-end': askEnd,
+  rules: showRules, close: hideSheet, menu, 'ask-end': askEnd,
   game: d => { store.set('game', d.v); document.querySelectorAll('.games button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); },
   opt: d => { swapSel = -1; if (d.k === 'game') store.set('game', d.v); host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
   swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
@@ -481,7 +503,7 @@ const A = {
   hcard: d => chooseSwap(+d.i, -1), mcard: d => chooseSwap(-1, +d.i),
   swapall: () => act({ t: 'swapall' }), knock: () => act({ t: 'knock' }), stay: () => act({ t: 'stay' }), keep: () => act({ t: 'keep' }), redeal: () => act({ t: 'redeal' }),
   mode: d => act({ t: 'mode', m: +d.i }), shove: () => act({ t: 'shove' }),
-  card: d => playCard(+d.i), 'play-selected': () => { if (sel >= 0 && canPlay(sel)) playCard(sel); }, wish: d => { const c = wishFor; dropFlyer(); send(c, +d.i); }, draw: () => act({ t: 'draw' }), pass: () => act({ t: 'pass' }), tschau: () => { tschau = !tschau; $('.act .tschau').setAttribute('aria-pressed', tschau); },
+  card: d => playCard(+d.i), 'play-selected': () => { if (sel >= 0 && canPlay(sel)) playCard(sel); }, wish: d => { const c = wishFor; dropFlyer(); send(c, +d.i); }, 'wish-cancel': () => { wishFor = sel = -1; dropFlyer(); render(); }, draw: () => { if (wishFor < 0) act({ t: 'draw' }); }, pass: () => act({ t: 'pass' }), tschau: () => { tschau = !tschau; $('.act .tschau').setAttribute('aria-pressed', tschau); },
   tip() { tip = sel = bestCard(V, 60); render(); },
   last() { showSheet(`<h2>Letzter Stich</h2><div class="two" style="grid-template-columns:repeat(4,1fr)">${V.last.cards.map((c, k) => { const p = (V.last.lead + k) % 4; return `<div style="text-align:center;font-size:14px">${cardSVG(c)}${esc(nm(p))}${p === V.last.w ? '<br><b>Stich</b>' : ''}</div>`; }).join('')}</div><button class="main" data-a="close">Schliessen</button>`); }
 };
