@@ -229,8 +229,8 @@ input,label input{font-size:17px}
 /* Dialoge: Rückfragen vor dem Löschen; bei den Regeln scrollt nur der Text */
 .box button.warn{color:#ffb4a8;box-shadow:inset 0 0 0 1px rgb(255 180 168/.55)}
 .box tr.sum td{font-weight:700}
-.box:has(.rules){display:flex;flex-direction:column;overflow:hidden}.box:has(.rules)>*{flex:none}
-.box>.rules{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:12px;padding-bottom:14px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+.box:has(.rules,.install){display:flex;flex-direction:column;overflow:hidden}.box:has(.rules)>*{flex:none}
+.box>.rules,.box>.install{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:12px;padding-bottom:14px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 /* Lobby: Listen scrollen, «Karten geben» bleibt sichtbar */
 .lobby{overflow:hidden;gap:12px}
 .lobby .scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;margin:-4px -20px -4px;padding:4px 20px 12px;-webkit-mask-image:linear-gradient(#000 calc(100% - 12px),transparent);mask-image:linear-gradient(#000 calc(100% - 12px),transparent)}
@@ -289,3 +289,9 @@ input,label input{font-size:17px}
  .hose .p1,.hose .p3{top:50%;transform:translateY(-50%)}
  .hose .pts{left:auto;right:calc(50% + var(--tw)*1.500 + 24px);transform:none}
 }
+.install p,.install figure{margin:0}.ways{display:grid;gap:10px}
+.ways section,.ways figure{background:rgb(255 255 255/.08);border-radius:18px;padding:14px}
+.ways figure{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;font-size:14px}.ways figure svg{width:128px;height:128px;border-radius:8px}
+.ways h3{margin:0}.ways .by,.ways .note{font-size:14px;color:#e6f2ee}.ways ol{margin:8px 0 0;padding-left:22px}.ways .note{margin-top:8px}
+.share{display:inline;width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:780px){.box:has(.install){max-width:900px}.ways{grid-template-columns:190px 1fr 1fr}}
