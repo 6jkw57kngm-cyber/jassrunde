@@ -76,7 +76,7 @@ jobs:
           node-version: '22'
       - name: Install Playwright (test-only)
         run: |
-          npm install --prefix qa --package-lock=false --ignore-scripts --no-audit --no-fund
+          npm ci --prefix qa --ignore-scripts --no-audit --no-fund
           npm --prefix qa run install:browsers:ci
       - name: Run end-to-end tests
         run: npm --prefix qa test
@@ -108,12 +108,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - name: Install Lighthouse CI
-        run: npm install --global --no-audit --no-fund @lhci/cli@0.18.0
+      - name: Install Lighthouse CI (locked versions)
+        run: npm ci --prefix qa --ignore-scripts --no-audit --no-fund
       - name: Measure local app (three runs)
-        run: lhci collect --config=qa/lighthouserc.js
+        run: qa/node_modules/.bin/lhci collect --config=qa/lighthouserc.js
       - name: Evaluate quality budgets
-        run: lhci assert --config=qa/lighthouserc.js
+        run: qa/node_modules/.bin/lhci assert --config=qa/lighthouserc.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

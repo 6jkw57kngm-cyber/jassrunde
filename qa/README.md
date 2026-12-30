@@ -28,17 +28,17 @@ Ab Repository-Wurzel, Node.js 22 und npm, für Lighthouse ein installiertes Chro
 ```sh
 node update-cache-version.js --check
 node test.js
-npm install --prefix qa --package-lock=false --ignore-scripts
+npm ci --prefix qa --ignore-scripts
 npm --prefix qa run install:browsers
 npm --prefix qa test
-npm install -g @lhci/cli@0.18.0
-lhci collect --config=qa/lighthouserc.js
-lhci assert --config=qa/lighthouserc.js
+qa/node_modules/.bin/lhci collect --config=qa/lighthouserc.js
+qa/node_modules/.bin/lhci assert --config=qa/lighthouserc.js
 ```
 
-Tool-Versionen sind explizit festgelegt; die test-only npm- und pip-
-Installationen haben noch keine vollständigen Lockfiles. Semgrep-Registry-Regeln
-können sich aktualisieren. Die enthaltene vendorte, minifizierte PeerJS-Datei wird
+Die npm-Werkzeuge sind über `qa/package-lock.json` auf feste Versionen gesperrt
+(nach Versionswechsel `npm install --prefix qa --package-lock-only` und Datei
+mit einchecken). Semgrep hat kein Lockfile, und seine Registry-Regeln können
+sich aktualisieren. Die enthaltene vendorte, minifizierte PeerJS-Datei wird
 nicht als eigener Anwendungscode analysiert (separater Versions-Audit).
 Tests decken nicht alle Spielverläufe oder echte Mehrgeräte-/WebRTC-Verbindungen ab.
 
