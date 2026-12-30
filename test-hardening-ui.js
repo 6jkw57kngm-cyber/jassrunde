@@ -178,7 +178,7 @@ test('reset for changed identity requires confirmation and deletes only conflict
   assert.equal(h.store.get('client').code,'123456');
   h.ui.click('forget-guest'); h.button('confirm-start'); h.ui.click('confirm-start');
   assert.equal(h.store.get('client'),null); assert.equal(h.store.get('join-attempt'),null); assert.equal(h.store.get('host'),own);
-  assert.match(h.app.innerHTML, /value="123456"/);
+  assert.equal(h.document.querySelector('#code').value, '123456');
 });
 test('mutual authentication failure explains rejection and permits safe home navigation', () => {
   const h = harness(); let abandoned;
@@ -209,4 +209,4 @@ test('storage error is visible at startup, updated via event, and cleared on rec
     catch (e) { failed++; console.error('FAIL ' + name + '\n' + e.stack); }
   }
   if (failed) process.exitCode = 1;
-})();
+})().catch(e => { console.error(e); process.exitCode = 1; });

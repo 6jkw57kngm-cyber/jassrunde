@@ -242,7 +242,7 @@ function botSepp(S, p) {
   const cnt = s => h.filter(c => suit(c) === s && rank(c) !== 5).length;
   const v = c => (rank(c) === 5 ? -20 : 0) + cnt(suit(c)) + (S.hands[seppNext(S, p)].length < 3 && [1, 2].includes(rank(c)) ? 8 : 0) + (rank(c) === 8 ? (L.length > 1 ? 3 : -3) : 0) + Math.random();
   const c = L.reduce((a, b) => v(b) > v(a) ? b : a);
-  return { t: 'card', c, s: [0, 1, 2, 3].reduce((a, b) => cnt(b) > cnt(a) ? b : a), tschau: Math.random() < .93 };
+  return { t: 'card', c, s: [0, 1, 2, 3].reduce((a, b) => cnt(b) > cnt(a) ? b : a, 0), tschau: Math.random() < .93 };
 }
 
 /* ---------- Hose abe (auch Schnauz oder Schwimmen) ----------

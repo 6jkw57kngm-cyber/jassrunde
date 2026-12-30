@@ -94,7 +94,7 @@ async function run() {
   const hh=setup(), gg=setup(); let hostView, guestView;
   const hhHost=hh.E.Host({code,online:true,opt:{game:'schieber',mult:false},seats:[{pid:hh.E.PID,name:'Host'}],S:null},v=>hostView=v,()=>{});
   hhHost.push(); hhHost.open(); const hostPeer=hh.peers.at(-1); hostPeer.emit('open');
-  const oldLobby=hostView; hhHost.set({mult:true}); assert.equal(oldLobby.opt.mult,false,'Vorherige Lobby-Ansicht behält ihre Einstellungen'); hhHost.set({mult:false});
+  const oldLobby=hostView; assert.ok(oldLobby,'Lobby-Ansicht vorhanden'); hhHost.set({mult:true}); assert.equal(oldLobby.opt.mult,false,'Vorherige Lobby-Ansicht behält ihre Einstellungen'); hhHost.set({mult:false});
   async function link() {
     const g=gg.client(code,v=>guestView=v), h=new hh.Conn(); hostPeer.emit('connection',h);
     let fromGuest=0, fromHost=0;

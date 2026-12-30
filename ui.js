@@ -6,9 +6,12 @@ let host = null, client = null, V = null, st = 'ok', sel = -1, wishFor = -1, tip
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 4000); };
 const act = a => host ? host.act(a) : client && client.act(a);
 const nm = i => i === V.me ? 'Du' : V.seats[i].name;
+// Die Sicherheitsrichtlinie verbietet style-Attribute im HTML: veränderliche Masse (data-vars) erst danach setzen.
+const applyVars = root => { for (const e of root.querySelectorAll('[data-vars]')) for (const v of e.dataset.vars.split(';')) { const [k, x] = v.split(':'); e.style.setProperty(k, x); } };
 let wakeBusy = false, wakeAgain = false;
 const wantsWake = () => V && V.g !== 'lobby' && !document.hidden;
-async function awake() {
+const awake = () => { syncWake().catch(() => { }); };
+async function syncWake() {
   if (wakeBusy) { wakeAgain = true; return; }
   wakeBusy = true;
   try {
@@ -49,13 +52,14 @@ const pauseButton = '<button data-a="pause">Zur Startseite (später verbinden)</
 function home(join = '') {
   dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); roundShown = ''; pendingJoin = ''; pendingStart = null; host = client = V = null; st = 'ok'; hideSheet(); awake(); const h = store.get('host'), c = store.get('client');
   app.innerHTML = `<div class="page start"><header><h1>Karten-Spiel</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
-  <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[[7, -18], [17, -6], [23, 6], [32, 18]].map(([c, r]) => cardSVG(c).replace('<svg', `<svg style="--r:${r}deg"`)).join('')}</div></div>
+  <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[7, 17, 23, 32].map(cardSVG).join('')}</div></div>
   <div class="col actions">${h && h.S ? `<button class="main" data-a="resume">${gameName(h.S.g) || 'Letzte Runde'} weiterspielen</button>` : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
   ${join ? '' : `<div class="seg games" role="group" aria-label="Spiel wählen">${GAME_LIST.map(([x, l]) => `<button data-a="game" data-v="${x}" aria-pressed="${x === lastGame()}">${l}</button>`).join('')}</div>`}
   <label>Dein Name<input id="name" maxlength="14" autocomplete="off" enterkeyhint="done" value="${esc(store.get('name') || '')}"></label>
   ${join ? '' : '<div class="two"><button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button></div><p class="soft other">Oder bei jemandem mitspielen</p>'}
-  <div class="two" style="grid-template-columns:1fr auto"><input id="code" inputmode="numeric" maxlength="6" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off" value="${esc(join)}"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
+  <div class="two joinrow"><input id="code" inputmode="numeric" maxlength="6" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
   ${join ? '<button class="ghost" data-a="home">Zur Startseite</button>' : ''}</div></div>`;
+  if (join) $('#code').value = join;
 }
 const myName = () => { document.activeElement?.blur?.(); const n = cleanName($('#name') ? $('#name').value : store.get('name')); if (n !== 'Gast') store.set('name', n); return n; };
 function status(s, x) {
@@ -81,7 +85,7 @@ const connecting = () => {
   const failed = st === 'identity-mismatch' || st === 'auth-failed';
   const note = st === 'identity-mismatch' ? 'Die Identität des Gastgebers stimmt nicht mit deiner gespeicherten Verbindung überein. Das passiert auch, wenn dich der Gastgeber entfernt hat. Bitte kläre das mit ihm und lass dir eine neue Tischnummer geben. Dein bisheriger Zugang bleibt erhalten.' : st === 'auth-failed' ? 'Die sichere Verbindung konnte nicht bestätigt werden. Bitte versuche es später erneut. Dein bisheriger Zugang bleibt erhalten.' : st === 'pending' ? 'Warte auf die Freigabe durch den Gastgeber.' : notFound ? '<b>Kein Tisch mit dieser Nummer gefunden.</b> Prüfe die Nummer, ich suche weiter.' : st === 'err' ? 'Keine Verbindung zum Internet. Ich versuche es weiter.' : 'Beide Geräte brauchen Internet für den Verbindungsaufbau.';
   const reset = st === 'identity-mismatch' && (store.get('client')?.code === pendingJoin || store.get('join-attempt')?.code === pendingJoin);
-  app.innerHTML = `<div class="page"><div class="slate card col" style="margin:auto 0;text-align:center"><p>${failed ? 'Verbindung abgelehnt' : 'Verbinde mit Tisch'}</p><div class="code">${esc(pendingJoin)}</div><p class="soft" role="status">${note}</p><button data-a="pause">${failed ? 'Zur Startseite' : 'Abbrechen'}</button>${reset ? '<button class="ghost" data-a="forget-guest">Gespeicherten Zugang entfernen</button>' : ''}</div></div>`;
+  app.innerHTML = `<div class="page"><div class="slate card col waiting"><p>${failed ? 'Verbindung abgelehnt' : 'Verbinde mit Tisch'}</p><div class="code">${esc(pendingJoin)}</div><p class="soft" role="status">${note}</p><button data-a="pause">${failed ? 'Zur Startseite' : 'Abbrechen'}</button>${reset ? '<button class="ghost" data-a="forget-guest">Gespeicherten Zugang entfernen</button>' : ''}</div></div>`;
 };
 function startHost(online, saved) {
   const n = myName(); // Ein gespeicherter Gast-Zugang bleibt unabhängig vom eigenen Spiel erhalten.
@@ -181,11 +185,11 @@ function render() {
     const key = V.played.length + '/' + V.round;
     mid = V.table.map((c, k) => { const s = (V.lead + k) % 4, [x, y] = XY[placeOf(s)];
       if (k === V.table.length - 1 && key !== lastTable && !(F && F.c === c)) born.set('t' + V.round + ':' + c, performance.now());
-      return `<div data-c="${c}" data-s="${s}" role="img" aria-label="${esc(nm(s))}: ${cardName(c)}" class="tc ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" style="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
+      return `<div data-c="${c}" data-s="${s}" role="img" aria-label="${esc(nm(s))}: ${cardName(c)}" class="tc ${V.phase === 'trick' && V.table.length === 4 && s === V.tw ? 'win' : ''}" data-vars="--x:${x * tw}px;--y:${y * tw * 1.25}px;--a:${[-3, 4, 2, -5][k]}deg">${cardSVG(c)}</div>`; }).join(''); lastTable = key;
     if (V.phase === 'trump' && mine) mid += `<div class="panel"><strong>Was ist Trumpf?</strong><div class="modes">${MODES.map((m, i) => `<button data-a="mode" data-i="${i}">${suitIcon(i, 26)}${m}${V.mult ? `<small>${FACTOR[i]}×</small>` : ''}</button>`).join('')}</div>${V.shoved ? '' : '<button class="main" data-a="shove">Schieben</button>'}</div>`;
   } else {
     if (render.top !== V.top && !(F && F.c === V.top)) born.set('t' + V.round + ':' + V.top, performance.now());
-    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew && wishFor < 0 ? '' : 'disabled style="opacity:1"'}>${backSVG}<small>${V.stock} im Stapel</small></button><div style="position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" style="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish" role="img" aria-label="Gewünschte Farbe: ${SUITS[V.wish]}">${suitIcon(V.wish, 40)}<span aria-hidden="true"><b>${SUITS[V.wish]}</b><small>gewünscht</small></span></div>` : ''}`; render.top = V.top;
+    mid = `<button class="stock" data-a="draw" aria-label="Karte ziehen" ${mine && !V.drew && wishFor < 0 ? '' : 'disabled'}>${backSVG}<small>${V.stock} im Stapel</small></button><div class="pile">${[...V.under, V.top].map((c, k, a) => `<div data-c="${c}" ${k === a.length - 1 ? `role="img" aria-label="Oberste Karte: ${cardName(c)}"` : 'aria-hidden="true"'} class="tc" data-vars="--x:0px;--y:${k === a.length - 1 ? 1 : 0}px;--a:${(c * 37 % 17) - 8}deg">${cardSVG(c)}</div>`).join('')}</div>${V.wish >= 0 ? `<div class="wish" role="img" aria-label="Gewünschte Farbe: ${SUITS[V.wish]}">${suitIcon(V.wish, 40)}<span aria-hidden="true"><b>${SUITS[V.wish]}</b><small>gewünscht</small></span></div>` : ''}`; render.top = V.top;
     if (V.seats.length > 2) mid += `<div class="dir ${V.dir < 0 ? 'cw' : ''}" role="img" aria-label="Spielrichtung: ${V.dir < 0 ? 'im' : 'gegen den'} Uhrzeigersinn">${DIR_ICON}<small aria-hidden="true">Richtung</small></div>`;
     if (wishFor >= 0) mid += `<div class="panel ask"><strong>Farbe wünschen</strong><div class="modes">${SUITS.map((m, i) => `<button data-a="wish" data-i="${i}">${suitIcon(i, 26)}${m}</button>`).join('')}</div></div>`;
   }
@@ -196,16 +200,17 @@ function render() {
   const score = sch ? `<div>Wir<b data-t="${us}">${V.score[us]}</b>${tricks(us)}</div><div class="t">${V.mode >= 0 ? suitIcon(V.mode, 28) + (V.mode < 4 ? 'Trumpf' : MODES[V.mode]) : 'bis ' + V.target}</div><div>Die anderen<b data-t="${1 - us}">${V.score[1 - us]}</b>${tricks(1 - us)}</div>` : V.seats.map((s, i) => `<div>${esc(nm(i))}<b>${V.wins[i]}</b><small>${V.wins[i] === 1 ? 'Sieg' : 'Siege'}</small></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
   const pool = {}; for (const e of app.querySelectorAll('.game svg[data-f]')) (pool[e.dataset.f] ||= []).push(e);   // gezeichnete Karten weiterverwenden: kein Flackern
-  const taken = sch && V.last && !V.table.length ? [...app.querySelectorAll('.table .tc[data-c]')].map(e => { const [x, y] = middle(e); return { x, y, w: e.offsetWidth, a: parseFloat(e.style.getPropertyValue('--a')) || 0, html: e.innerHTML }; }) : [];
+  const taken = sch && V.last && !V.table.length ? [...app.querySelectorAll('.table .tc[data-c]')].map(e => { const [x, y] = middle(e); return { x, y, w: e.offsetWidth, a: Number.parseFloat(e.style.getPropertyValue('--a')) || 0, html: e.innerHTML }; }) : [];
   const hk = V.g + V.round;
   if (dealt !== hk) born.set('d' + hk, performance.now());
   const dealing = !calm.matches && age('d' + hk) < 1200;
-  const card = (c, k) => { const no = mine && V.phase === 'play' && !V.legal.includes(c); return `<button data-a="card" data-i="${c}" aria-pressed="${sel === c}" aria-disabled="${no}" aria-label="${esc(cardName(c))}${no ? ', jetzt nicht erlaubt' : ''}" class="${no ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`; };
+  const card = (c, k) => { const no = mine && V.phase === 'play' && !V.legal.includes(c); return `<button data-a="card" data-i="${c}" aria-pressed="${sel === c}" aria-disabled="${no}" aria-label="${esc(cardName(c))}${no ? ', jetzt nicht erlaubt' : ''}" class="${no ? 'no' : ''} ${sel === c ? 'sel' : ''} ${tip === c ? 'tip' : ''}" data-vars="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`; };
   const hand = [0, 1].slice(0, rows).map(r => `<div class="row">${V.hand.slice(r * per, (r + 1) * per).map((c, k) => card(c, r * per + k)).join('')}</div>`).join('');
   const said = sch && V.said ? `<div class="said">${V.said.map(w => `<div><p><b>${esc(nm(w.p))}:</b> ${esc(w.n)}, ${w.pts}</p><div>${w.cards.map(cardSVG).join('')}</div></div>`).join('')}</div>` : '';
-  app.innerHTML = `<div class="game ${sch ? 'sch' : ''}" style="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div></div>
+  app.innerHTML = `<div class="game ${sch ? 'sch' : ''}" data-vars="--cw:${cw}px;--tw:${tw}px;--step:${step}px"><div class="bar"><div class="score slate">${score}</div></div>
   <div class="table">${inAct ? '' : menuBtn}${lastBtn}${pl}${mid}</div><div class="act">${inAct ? menuBtn : ''}<p>${prompt()}</p>${btn}</div>
    <div class="hand ${longHand ? 'long' : ''} ${tall ? 'tall' : ''} ${mine && V.phase === 'play' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten${longHand ? ', horizontal scrollen für weitere Karten' : ''}">${hand}</div>${said}</div>`;
+  applyVars(app);
   for (const e of app.querySelectorAll('svg[data-f]')) { const o = pool[e.dataset.f]?.pop(); if (o) e.replaceWith(o); }
   $('.hand').scrollLeft = scroll; dealt = hk; if (mine) $('.act p').classList.add('mine'); if (sch) fitTrick(); placeFlyer();
   animate(hk, taken);
@@ -228,7 +233,7 @@ const XY = [[0, .62], [.72, 0], [0, -.62], [-.72, 0]];
    zusammen und die Seiten weiter auseinander; reicht auch das nicht, werden die Karten kleiner. */
 function fitTrick() {
   const table = $('.table'), h = table.clientHeight, box = table.getBoundingClientRect();
-  let tw = parseFloat($('.game').style.getPropertyValue('--tw'));
+  let tw = Number.parseFloat($('.game').style.getPropertyValue('--tw'));
   const head = $('.table .p2 span')?.getBoundingClientRect();                                      // Name des Partners direkt über dem Stich?
   const top = head && Math.abs(head.left + head.width / 2 - box.left - box.width / 2) < tw ? head.bottom - box.top : 0;
   const room = h - top - 4; if (room < tw * 2.15) { tw = room / 2.15; table.style.setProperty('--tw', tw + 'px'); }
@@ -266,16 +271,17 @@ function renderHose() {
     : `<div class="mid ${all || triple ? 'all' : ''}" role="group" aria-label="Karten in der Mitte${all ? ', alle gleiche Farbe' : triple ? ', drei gleiche Werte' : ''}">${V.mid.map(c => `<button data-a="mcard" data-i="${c}" data-c="${c}" class="${selMid === c ? 'sel' : ''}" aria-pressed="${selMid === c}" aria-disabled="${!single}" aria-label="Tischkarte ${cardName(c)}">${cardSVG(c)}</button>`).join('')}</div>`;
   if (dealt !== hk) born.set('d' + hk, performance.now());
   const dealing = !calm.matches && age('d' + hk) < 1200;
-  const hand = V.hand.map((c, k) => `<button data-a="hcard" data-i="${c}" data-c="${c}" class="${sel === c ? 'sel' : ''}" aria-pressed="${sel === c}" aria-disabled="${!single}" aria-label="${cardName(c)}" style="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`).join('');
+  const hand = V.hand.map((c, k) => `<button data-a="hcard" data-i="${c}" data-c="${c}" class="${sel === c ? 'sel' : ''}" aria-pressed="${sel === c}" aria-disabled="${!single}" aria-label="${cardName(c)}" data-vars="--i:${k}">${cardSVG(c)}${dealing ? `<i class="back" aria-hidden="true">${backSVG}</i>` : ''}</button>`).join('');
   const own = V.hand.length ? `<div class="pts">Du hast <b>${points31(V.hand)}</b></div>` : '';
   const btn = (mine && V.phase === 'dealer' ? `<button class="${hoseScore(V.hand) >= 17 ? 'main' : ''}" data-a="keep">Behalten</button><button class="${hoseScore(V.hand) >= 17 ? '' : 'main'}" data-a="redeal">Alle wechseln</button>`
     : can ? `${all || triple ? `<button class="${(all && V.first) || (triple && hoseScore(V.hand) < 30.5) ? 'main' : ''}" data-a="swapall">Alle nehmen</button>` : ''}${V.knock < 0 ? `<button data-a="knock" ${V.first ? 'disabled title="Erst ab der zweiten Runde"' : ''}>Klopfen</button>` : '<button data-a="stay">Behalten</button>'}` : '')
     + (V.host && V.requests?.length ? `<button data-a="requests">Anfragen (${V.requests.length})</button>` : '');
   const score = V.seats.map((s, i) => `<div class="${V.turn === i ? 'now' : ''}">${esc(nm(i))}<b class="lives ${V.lives[i] > 0 ? '' : 'word'}" role="img" aria-label="${lifeText(V.lives[i], i === V.me)}">${lifeMarks(V.lives[i], i === V.me)}</b></div>`).join('');
   const fe = app.contains(document.activeElement) ? document.activeElement.dataset : null;
-  app.innerHTML = `<div class="game hose" data-hk="${hk}" style="--cw:${cw}px;--tw:${tw}px;--step:${cw + 12}px"><div class="bar"><div class="score slate">${score}</div></div>
+  app.innerHTML = `<div class="game hose" data-hk="${hk}" data-vars="--cw:${cw}px;--tw:${tw}px;--step:${cw + 12}px"><div class="bar"><div class="score slate">${score}</div></div>
   <div class="table">${inAct ? '' : MENU_BTN}${pl}${mid}${own}</div><div class="act">${inAct ? MENU_BTN : ''}<p>${prompt()}</p>${btn}</div>
   <div class="hand ${mine && V.phase !== 'round' ? 'mine' : ''}" role="group" aria-label="Deine Handkarten"><div class="row">${hand}</div></div></div>`;
+  applyVars(app);
   dealt = hk; if (mine) $('.act p').classList.add('mine');
   animate(hk, []);
   if (same && !dealing) moveCards(before);
@@ -333,7 +339,7 @@ function animate(hk, taken) {
   for (const e of app.querySelectorAll('.table .tc[data-c]')) {
     const c = e.dataset.c, key = 't' + V.round + ':' + c; if (age(key) === null || (F && F.c === +c)) continue;
     const from = V.g === 'schieber' ? seatPoint(+e.dataset.s) : V.noteP >= 0 ? seatPoint(V.noteP) : middle($('.stock'));   // Startkarte: vom Stapel
-    const x = e.style.getPropertyValue('--x'), y = e.style.getPropertyValue('--y'), a = parseFloat(e.style.getPropertyValue('--a')) || 0;
+    const x = e.style.getPropertyValue('--x'), y = e.style.getPropertyValue('--y'), a = Number.parseFloat(e.style.getPropertyValue('--a')) || 0;
     play(e, key, [
       { transform: `translate(${from[0] - centre[0]}px,${from[1] - centre[1]}px) rotate(${a - 28}deg) scale(.45)`, opacity: .3 },
       { transform: `translate(${x},${y}) rotate(${a}deg) scale(1.07)`, opacity: 1, offset: .76 },
@@ -496,7 +502,7 @@ function placeFlyer() {
   const q = f.mode === 'fly' ? `.table .tc[data-c="${f.c}"]:not(.sweep)` : `.hand [data-i="${f.c}"]`, e = $(q);
   if (e) {
     const b = f.mode === 'back' ? cardRect(e) : e.getBoundingClientRect(), w = b.width; e.style.visibility = 'hidden';
-    f.go(b.left + b.width / 2, b.top + b.height / 2, w / f.w, f.mode === 'fly' ? parseFloat(e.style.getPropertyValue('--a')) || 0 : 0, { ...opt, done: land(q) });
+    f.go(b.left + b.width / 2, b.top + b.height / 2, w / f.w, f.mode === 'fly' ? Number.parseFloat(e.style.getPropertyValue('--a')) || 0 : 0, { ...opt, done: land(q) });
   } else if (f.mode === 'fly' && handBtn(f.c)) {                                // wartet noch auf den Gastgeber
     handBtn(f.c).style.visibility = 'hidden'; const t = $('.table').getBoundingClientRect(); f.go(t.left + t.width / 2, t.top + t.height * .55, .9, 0, opt);
   } else dropFlyer();
@@ -578,7 +584,7 @@ const A = {
   mode: d => act({ t: 'mode', m: +d.i }), shove: () => act({ t: 'shove' }),
   card: d => playCard(+d.i), 'play-selected': () => { if (sel >= 0 && canPlay(sel)) playCard(sel); }, wish: d => { const c = wishFor; dropFlyer(); send(c, +d.i); }, 'wish-cancel': () => { wishFor = sel = -1; dropFlyer(); render(); }, draw: () => { if (wishFor < 0) act({ t: 'draw' }); }, pass: () => act({ t: 'pass' }), tschau: () => { tschau = !tschau; $('.act .tschau').setAttribute('aria-pressed', tschau); },
   tip() { tip = sel = bestCard(V, 60); render(); },
-  last() { showSheet(`<h2>Letzter Stich</h2><div class="two" style="grid-template-columns:repeat(4,1fr)">${V.last.cards.map((c, k) => { const p = (V.last.lead + k) % 4; return `<div style="text-align:center;font-size:14px">${cardSVG(c)}${esc(nm(p))}${p === V.last.w ? '<br><b>Stich</b>' : ''}</div>`; }).join('')}</div><button class="main" data-a="close">Schliessen</button>`); }
+  last() { showSheet(`<h2>Letzter Stich</h2><div class="two lasttrick">${V.last.cards.map((c, k) => { const p = (V.last.lead + k) % 4; return `<div class="lastcard">${cardSVG(c)}${esc(nm(p))}${p === V.last.w ? '<br><b>Stich</b>' : ''}</div>`; }).join('')}</div><button class="main" data-a="close">Schliessen</button>`); }
 };
 document.addEventListener('click', e => { if (noClick) { noClick = false; return; } const b = e.target.closest('[data-a]'); if (b && !b.disabled && typeof A[b.dataset.a] === 'function') A[b.dataset.a](b.dataset); else if (e.target === sheet && !sheetLock) hideSheet(); });
 addEventListener('resize', () => V && render());

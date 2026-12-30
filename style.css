@@ -298,3 +298,11 @@ input,label input{font-size:17px}
 .ways h3{margin:0}.ways .by,.ways .note{font-size:14px;color:#e6f2ee}.ways ol{margin:8px 0 0;padding-left:22px}.ways .note{margin-top:8px}
 .share{display:inline;width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media(min-width:780px){.box:has(.install){max-width:900px}.ways{grid-template-columns:190px 1fr 1fr}}
+/* Früher style-Attribute im HTML; die Sicherheitsrichtlinie erlaubt nur noch diese Datei */
+.fan>svg:nth-child(1){--r:-18deg}.fan>svg:nth-child(2){--r:-6deg}.fan>svg:nth-child(3){--r:6deg}.fan>svg:nth-child(4){--r:18deg}
+.two.joinrow{grid-template-columns:1fr auto}
+.page .slate.waiting{margin:auto 0;text-align:center}
+button.stock:disabled{opacity:1}
+.table .pile{position:absolute;inset:0;transform:translateX(calc(var(--tw)*.62));pointer-events:none}
+.two.lasttrick{grid-template-columns:repeat(4,1fr)}
+.two>.lastcard{text-align:center;font-size:14px}

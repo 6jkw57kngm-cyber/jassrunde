@@ -36,7 +36,7 @@ const validCode = x => typeof x === 'string' && /^(?:\d{4}|\d{6})$/.test(x);
 const validPid = x => typeof x === 'string' && /^[0-9a-f]{24}$/.test(x);
 const validToken = x => typeof x === 'string' && /^[0-9a-f]{32}$/.test(x);
 const validProof = x => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x);
-const unhex = x => Uint8Array.from(x.match(/../g), b => parseInt(b, 16));
+const unhex = x => Uint8Array.from(x.match(/../g), b => Number.parseInt(b, 16));
 const hex = a => [...new Uint8Array(a)].map(b => b.toString(16).padStart(2, '0')).join('');
 // Both parties prove possession of the seat secret; signing role + both nonces + table + PID prevents replay/reflection.
 async function authKey(token) { return crypto.subtle.importKey('raw', unhex(token), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']); }
@@ -76,7 +76,7 @@ function validView(v, code) {
   if (n < 2 || v.g !== v.opt.game || v.me !== v.seat || !optSeat(v.turn) || !range(v.round, 1, 1000000) ||
       !cards(v.hand) || !nums(v.counts, n, 36) || v.counts[v.me] !== v.hand.length ||
       !cards(v.legal) || !v.legal.every(c => v.hand.includes(c)) || !optSeat(v.noteP) ||
-      !boundedText(v.note, 20) || !/^(?:|stoeck|tschau|sepp|vergessen|passt|zieht\d{1,2}|klopft|tauscht|alle|bleibt|richtung|decken)$/.test(v.note)) return false;
+      !boundedText(v.note, 20) || !/^(?:stoeck|tschau|sepp|vergessen|passt|zieht\d{1,2}|klopft|tauscht|alle|bleibt|richtung|decken)?$/.test(v.note)) return false;
   if (v.g === 'hose') {
     const over = v.phase === 'round' || v.phase === 'game';
     if (!Array.isArray(v.lives) || v.lives.length !== 4 || !v.lives.every(x => range(x, -1, 3))) return false;
