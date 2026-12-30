@@ -1,0 +1,12 @@
+{
+  "name": "jassrunde-test-tools",
+  "private": true,
+  "scripts": {
+    "install:browsers": "playwright install chromium firefox webkit",
+    "install:browsers:ci": "playwright install --with-deps chromium firefox webkit",
+    "test": "playwright test --config=playwright.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

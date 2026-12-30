@@ -43,10 +43,18 @@ async function authKey(token) { return crypto.subtle.importKey('raw', unhex(toke
 const authMessage = (role, code, pid, c, h) => new TextEncoder().encode(['jassrunde-v7', role, code, pid, c, h].join('|'));
 async function authProof(token, role, code, pid, c, h) { return hex(await crypto.subtle.sign('HMAC', await authKey(token), authMessage(role, code, pid, c, h))); }
 async function authVerify(token, proof, role, code, pid, c, h) { return validProof(proof) && crypto.subtle.verify('HMAC', await authKey(token), unhex(proof), authMessage(role, code, pid, c, h)); }
-const secureInt = max => crypto.getRandomValues(new Uint32Array(1))[0] % max;
-const newCode = previous => validCode(previous) && previous.length === 6
-  ? String(100000 + (Number(previous) - 100000 + 1 + secureInt(899999)) % 900000)
-  : String(100000 + secureInt(900000));
+// Ohne Modulo-Verzerrung: Zufallswerte oberhalb des letzten vollen Blocks verwerfen
+const secureInt = max => {
+  const limit = 2 ** 32 - (2 ** 32 % max), u = new Uint32Array(1);
+  do crypto.getRandomValues(u); while (u[0] >= limit);
+  return u[0] % max;
+};
+// Neue Tischnummer: von der vorherigen aus weiterrücken, damit sie nie gleich ist
+const newCode = previous => {
+  if (!validCode(previous) || previous.length !== 6) return String(100000 + secureInt(900000));
+  const next = Number(previous) - 100000 + 1 + secureInt(899999);
+  return String(100000 + (next < 900000 ? next : next - 900000));
+};
 const obj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const range = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 const bool = x => typeof x === 'boolean';

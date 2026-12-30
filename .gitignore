@@ -1,0 +1,8 @@
+# Local quality-tool installations and generated reports
+qa/node_modules/
+qa/playwright-report/
+qa/test-results/
+.lighthouseci/
+semgrep-report.json
+peerjs-audit.json
+.scannerwork/
