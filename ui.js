@@ -82,7 +82,7 @@ const pauseButton = '<button data-a="pause">Zur Startseite (später verbinden)</
 function home(join = '') {
   dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); roundShown = ''; pendingJoin = ''; pendingStart = null; host = client = V = null; st = 'ok'; hideSheet(); awake(); const h = store.get('host'), c = store.get('client');
   app.innerHTML = `<div class="page start"><header><h1>Karten-Spiel</h1></header>
-  <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[7, 17, 23, 32].map(cardSVG).join('')}</div></div>
+  <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[7, 17, 23, 32].map(c => cardSVG(c)).join('')}</div></div>
   <div class="col actions">${h && h.S ? `<button class="main" data-a="resume">${gameName(h.S.g) || 'Letzte Runde'} weiterspielen</button>` : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
   ${join ? '' : `<div class="seg games" role="group" aria-label="Spiel wählen">${GAME_LIST.map(([x, l]) => `<button data-a="game" data-v="${x}" aria-pressed="${x === lastGame()}">${l}</button>`).join('')}</div>`}
   <label>Dein Name<input id="name" maxlength="14" autocomplete="off" enterkeyhint="done" value="${esc(store.get('name') || '')}"></label>
