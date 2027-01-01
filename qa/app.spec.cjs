@@ -64,24 +64,24 @@ test('Startseite, Installationsdialog, Regeln und fehlerhafte Tischnummer', asyn
   await expect(page.locator('#toast')).toContainText('sechs Ziffern');
   await expect(page.getByRole('heading', { name: 'Karten-Spiel' })).toBeVisible();
 });
-test('Untere Leiste: antippen und ziehen', async ({ page }) => {
+test('Untere Leiste: Spiel antippen und ziehen', async ({ page }) => {
   await openHome(page);
-  const bar = page.getByRole('navigation', { name: 'Hauptmenü' });
-  await expect(bar.getByRole('button')).toHaveText(['Spielen', 'Regeln', 'App installieren']);
-  await expect(bar).toHaveAttribute('data-i', '0');
-  await action(page, 'install').click();
-  await expect(bar).toHaveAttribute('data-i', '2');
-  await page.getByRole('button', { name: 'Weiter zum Spiel' }).click();
-  await expect(bar).toHaveAttribute('data-i', '0');
-  const from = await action(page, 'dock-play').boundingBox(), to = await action(page, 'rules').boundingBox();
+  const bar = page.getByRole('group', { name: 'Spiel wählen' });
+  await expect(bar.getByRole('button')).toHaveText(['Schieber', 'Tschau Sepp', 'Hose abe']);
+  const game = v => page.locator('[data-a="game"][data-v="' + v + '"]');
+  await game('sepp').click();
+  await expect(game('sepp')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar).toHaveAttribute('data-i', '1');
+  const from = await game('sepp').boundingBox(), to = await game('hose').boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByRole('dialog', { name: 'Spielregeln' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(bar).toHaveAttribute('data-i', '0');
+  await expect(game('hose')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar).toHaveAttribute('data-i', '2');
+  await page.reload();
+  await openHome(page);
+  await expect(game('hose')).toHaveAttribute('aria-pressed', 'true');
 });
 for (const [game, count] of [['schieber', 9], ['sepp', 7], ['hose', 3]]) {
   test(game + ': Tisch eröffnen und Karten erhalten', async ({ page }) => {

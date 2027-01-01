@@ -82,7 +82,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
  linear-gradient(#12544d,#0a3531)}
 /* Glas: farbloser Hauch plus drei Lichtkanten. Kein Glas auf Glas. */
 :root{--rim:inset 0 1px 0 rgb(255 255 255/.5),inset 0 0 0 1px rgb(255 255 255/.12),inset 0 -1px 0 rgb(255 255 255/.07);--tint:linear-gradient(rgb(255 255 255/.13),rgb(190 200 196/.07));--spring:cubic-bezier(.16,1,.3,1)}
-.page .col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.menubtn,.lastbtn,.tisch button,.act button,.panel>button,.seg,.seat,.pl span,input{background:var(--tint);border:0;box-shadow:var(--rim),0 6px 18px rgb(0 0 0/.18);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
+.page .col>button:not(.main,.ghost),.page .two>button:not(.main),.start header button,.modes button,.menubtn,.lastbtn,.tisch button,.act button,.panel>button,.seg,.seat,.pl span,input{background:var(--tint);border:0;box-shadow:var(--rim),0 6px 18px rgb(0 0 0/.18);-webkit-backdrop-filter:blur(8px) saturate(140%);backdrop-filter:blur(8px) saturate(140%)}
 .page .col>button,.modes button,.panel>button{min-height:52px;border-radius:18px;font-size:17px}
 .pl span,.act button{border-radius:99px;text-shadow:0 1px 2px rgb(0 0 0/.35)}.menubtn{border-radius:50%}
 button.main,.act button.main{background:linear-gradient(#ffcf4d,#eeaa12);color:var(--dark);text-shadow:none;box-shadow:inset 0 1px 0 rgb(255 255 255/.75),inset 0 0 0 1px rgb(255 255 255/.18),0 8px 20px rgb(0 0 0/.26)}
@@ -108,7 +108,7 @@ h1{letter-spacing:-.03em;text-shadow:0 2px 10px rgb(0 0 0/.25)}h2{letter-spacing
 .box td,.box th{border-color:rgb(255 255 255/.14)}.box button:not(.main){font-weight:600}
 @media(min-height:700px) and (min-width:620px){.box{border-radius:30px;box-shadow:var(--rim),0 -10px 50px rgb(0 0 0/.4)}}
 #toast{border-radius:99px;box-shadow:0 8px 24px rgb(0 0 0/.35);scale:.94;transition:opacity .25s,scale .35s var(--spring)}#toast.on{scale:1}
-@media(prefers-reduced-transparency:reduce){.page .col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.menubtn,.lastbtn,.tisch button,.act button:not(.main),.panel>button:not(.main),.seg,.seat,.pl:not(.on) span,input{background:#1d655d;-webkit-backdrop-filter:none;backdrop-filter:none}.box{background:#0a3632;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){.start header button,.page .col>button:not(.main,.ghost),.page .two>button:not(.main),.modes button,.menubtn,.lastbtn,.tisch button,.act button:not(.main),.panel>button:not(.main),.seg,.seat,.pl:not(.on) span,input{background:#1d655d;-webkit-backdrop-filter:none;backdrop-filter:none}.box{background:#0a3632;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-contrast:more){button:not(.main),input,.seat{outline:2px solid #fff8e6;outline-offset:-2px}.box{background:#062a27}}
 .table:has(.panel) :is(.p1,.p3){visibility:hidden}
 /* Mindestens 16px: sonst zoomt iOS beim Antippen in die Seite hinein und bleibt vergrössert */
@@ -180,8 +180,7 @@ input,label input{font-size:17px}
 .start{gap:12px}
 .start header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .start h1{font-size:clamp(30px,9.8vw,56px);white-space:nowrap}
-.start .games{grid-auto-columns:auto}
-.start .games button{font-size:15px;min-height:44px;padding:6px 2px;white-space:nowrap}
+.start header button{flex:none;border-radius:99px;font-size:15px;padding:0 14px}
 .start .other{font-size:14px;margin:6px 0 -4px;text-align:center}
 .start .actions{flex:none}
 .start .two>button{min-height:52px;border-radius:18px;font-size:17px;padding:0 10px}
@@ -203,9 +202,8 @@ input,label input{font-size:17px}
 .dock button:active{transform:none}
 .dock svg{transition:transform .32s var(--spring)}
 .dock .pill{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);border-radius:99px;pointer-events:none;background:rgb(0 0 0/.28);box-shadow:inset 0 0 0 1px rgb(255 255 255/.06);transition:transform .45s var(--spring),scale .3s var(--spring),background .2s,box-shadow .2s}
-.dock[data-n="2"] .pill{width:calc((100% - 8px)/2)}
 .dock[data-i="1"] .pill{transform:translateX(100%)}.dock[data-i="2"] .pill{transform:translateX(200%)}
-.dock[data-i="0"] button:nth-of-type(1),.dock[data-i="1"] button:nth-of-type(2),.dock[data-i="2"] button:nth-of-type(3){color:var(--gold)}
+.dock button[aria-pressed=true]{color:var(--gold)}
 .dock.held .pill{scale:1.07 1.16;background:rgb(255 255 255/.13);box-shadow:var(--rim),0 7px 11px rgb(0 0 0/.22)}
 .dock.held button.under svg{transform:scale(1.14)}
 .dock.moving .pill{transition:scale .3s var(--spring),background .2s,box-shadow .2s}

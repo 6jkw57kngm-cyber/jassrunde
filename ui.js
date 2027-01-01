@@ -47,15 +47,16 @@ showStorageError();
 /* ---------- Start ---------- */
 const GAME_LIST = [['schieber', 'Schieber'], ['sepp', 'Tschau Sepp'], ['hose', 'Hose abe']];
 const gameName = g => GAME_LIST.find(([x]) => x === g)?.[1];
-/* Untere Leiste der Startseite: Glas, darin eine Auswahl, die gleitet und dem Finger folgt */
-const icon = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+/* Untere Leiste der Startseite: die Spielwahl. Glas, darin eine Auswahl, die gleitet und dem Finger folgt */
+const GAME_ICONS = {
+  schieber: 'M9 5h6a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM5 7 2.500 8l3 9.500M19 7l2.500 1-3 9.500',
+  sepp: 'M12 4c5 0 9 3 9 7s-4 7-9 7a11 11 0 0 1-2.500-.3L5 20l1-4c-2-1.300-3-3-3-5 0-4 4-7 9-7z',
+  hose: 'M7 3h10l2 18h-5l-2-11-2 11H5zM6.600 7h10.800'
+};
 function dockBar() {
-  const tabs = [['dock-play', 'Spielen', 'M8 4h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12.500 9l2.500 3-2.500 3-2.500-3zM3 7v10'],
-    ['rules', 'Regeln', 'M12 6.500C10.500 5 8 4.500 3 5v13c5-.5 7.500 0 9 1.500 1.500-1.500 4-2 9-1.500V5c-5-.5-7.500 0-9 1.500zm0 0v13', 'Spielregeln'],
-    ...installed() ? [] : [['install', 'App installieren', 'M12 3v11m-4-4 4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4']]];
-  return `<nav class="dock" aria-label="Hauptmenü" data-n="${tabs.length}" data-i="0"><span class="pill" aria-hidden="true"></span>${tabs.map(([a, t, d, l], i) => `<button data-a="${a}"${l ? ` aria-label="${l}"` : ''}${i ? '' : ' aria-current="page"'}>${icon(d)}<span>${t}</span></button>`).join('')}</nav>`;
+  const on = lastGame();
+  return `<div class="dock" role="group" aria-label="Spiel wählen" data-i="${GAME_LIST.findIndex(([x]) => x === on)}"><span class="pill" aria-hidden="true"></span>${GAME_LIST.map(([x, l]) => `<button data-a="game" data-v="${x}" aria-pressed="${x === on}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${GAME_ICONS[x]}"/></svg><span>${l}</span></button>`).join('')}</div>`;
 }
-const dockTo = name => { const d = $('.dock'); if (d) d.dataset.i = Math.max(0, [...d.querySelectorAll('button')].findIndex(b => b.dataset.a === name)); };
 let drag = null;
 app.addEventListener('pointerdown', e => {
   const bar = e.target.closest('.dock'); if (!bar || e.button || !e.isPrimary) return;
@@ -72,7 +73,7 @@ app.addEventListener('pointermove', e => {
 const dockRelease = e => {
   if (!drag || e.pointerId !== drag.id) return; const { bar, moved, at } = drag; drag = null;
   const tabs = [...bar.querySelectorAll('button')];
-  if (moved && e.type === 'pointerup') A[tabs[at].dataset.a]();             // zuerst wählen, dann loslassen: die Auswahl gleitet von hier ans Ziel
+  if (moved && e.type === 'pointerup') A.game(tabs[at].dataset);            // zuerst wählen, dann loslassen: die Auswahl gleitet von hier ans Ziel
   bar.classList.remove('held', 'moving'); bar.querySelector('.pill').style.transform = ''; tabs.forEach(b => b.classList.remove('under'));
 };
 addEventListener('pointerup', dockRelease); addEventListener('pointercancel', dockRelease);
@@ -81,10 +82,9 @@ const lastGame = () => gameName(store.get('game')) ? store.get('game') : 'schieb
 const pauseButton = '<button data-a="pause">Zur Startseite (später verbinden)</button>';
 function home(join = '') {
   dropFlyer(); clearFx(); born.clear(); drawn = []; reveal = false; gain = null; clearTimeout(endTimer); roundShown = ''; pendingJoin = ''; pendingStart = null; host = client = V = null; st = 'ok'; hideSheet(); awake(); const h = store.get('host'), c = store.get('client');
-  app.innerHTML = `<div class="page start"><header><h1>Karten-Spiel</h1></header>
+  app.innerHTML = `<div class="page start"><header><h1>Karten-Spiel</h1>${join ? '' : '<button data-a="rules" aria-label="Spielregeln">Regeln</button>'}</header>
   <div class="mat" aria-hidden="true">${[0, 1, 2, 3].map(s => `<i class="c${s}">${suitIcon(s, 30)}</i>`).join('')}<div class="fan">${[7, 17, 23, 32].map(c => cardSVG(c)).join('')}</div></div>
   <div class="col actions">${h && h.S ? `<button class="main" data-a="resume">${gameName(h.S.g) || 'Letzte Runde'} weiterspielen</button>` : ''}${c && !join ? `<button class="${h && h.S ? '' : 'main'}" data-a="rejoin">Zurück an Tisch ${esc(c.code)}</button>` : ''}
-  ${join ? '' : `<div class="seg games" role="group" aria-label="Spiel wählen">${GAME_LIST.map(([x, l]) => `<button data-a="game" data-v="${x}" aria-pressed="${x === lastGame()}">${l}</button>`).join('')}</div>`}
   <label>Dein Name<input id="name" maxlength="14" autocomplete="off" enterkeyhint="done" value="${esc(store.get('name') || '')}"></label>
   ${join ? '' : '<div class="two"><button class="' + (h && h.S || c ? '' : 'main') + '" data-a="solo">Allein spielen</button><button data-a="open">Tisch eröffnen</button></div><p class="soft other">Oder bei jemandem mitspielen</p>'}
   <div class="two joinrow"><input id="code" inputmode="numeric" maxlength="6" placeholder="Tischnummer" aria-label="Tischnummer" autocomplete="off"><button class="${join ? 'main' : ''}" data-a="join">Beitreten</button></div>
@@ -421,7 +421,7 @@ function showSheet(h, lock = false) {
   if (fresh) sy.set(innerHeight * .9); else sy.step(sy.x); sy.to(0, { resp: .38 }); sheet.firstElementChild.focus({ preventScroll: true });
 }
 function hideSheet(vel) {
-  confirmLeave = false; if (!sheetOpen) return; dockTo('dock-play'); const back = sheet.contains(document.activeElement); app.inert = false; if (back) (returnFocus?.isConnected ? returnFocus : $('.menubtn') || app.querySelector('button'))?.focus({ preventScroll: true }); returnFocus = null; sheetOpen = sheetLock = false; sheet.classList.add('out');
+  confirmLeave = false; if (!sheetOpen) return; const back = sheet.contains(document.activeElement); app.inert = false; if (back) (returnFocus?.isConnected ? returnFocus : $('.menubtn') || app.querySelector('button'))?.focus({ preventScroll: true }); returnFocus = null; sheetOpen = sheetLock = false; sheet.classList.add('out');
   sy.to(innerHeight, { resp: .35, vel: typeof vel === 'number' ? vel : undefined, done: () => { sheet.hidden = true; sheet.innerHTML = ''; } });
 }
 sheet.addEventListener('pointerdown', e => {                                    // Dialog am oberen Rand greifen und wegziehen
@@ -472,7 +472,7 @@ const RULES = `<h2>Spielregeln</h2><div class="rules" tabindex="0" role="region"
 <li>Füür im Dach: Drei Asse beenden die Runde sofort, alle anderen verlieren einen Einsatz.</li>
 <li>Die tiefste Punktzahl verliert einen von drei Einsätzen, bei Gleichstand alle Tiefsten. Ohne Einsatz schwimmst du, beim nächsten Verlieren bist du draussen. Müssten alle miteinander raus, zählt die Runde nicht.</li></ul><p class="soft">Kartenbilder: Swiss Minimal Edition: eigenständige Deutschschweizer SVG-Karten mit reduzierten Farbzeichen und vektorisierten Hoffiguren.</p></div><button class="main" data-a="close">Schliessen</button>`;
 function showRules() {                                                          // beim Spiel öffnen, das gerade läuft oder gewählt ist
-  const g = V ? V.g === 'lobby' ? V.opt.game : V.g : lastGame(); dockTo('rules'); showSheet(RULES);
+  const g = V ? V.g === 'lobby' ? V.opt.game : V.g : lastGame(); showSheet(RULES);
   const box = sheet.querySelector('.rules'), head = [...box.querySelectorAll('h3')].find(h => h.textContent === gameName(g));
   if (head) box.scrollTop += head.getBoundingClientRect().top - box.getBoundingClientRect().top;
 }
@@ -480,7 +480,6 @@ const QR = 'M4 4h7v1h-7zM13 4h4v1h-4zM18 4h1v1h-1zM20 4h1v1h-1zM22 4h1v1h-1zM25 
 const installed = () => navigator.standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
 function showInstall() {                                                        // nur im Browser, nicht in der installierten App
   const card = (title, by, steps, note = '') => `<section><h3>${title}</h3><p class="by">${by}</p><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>${note && `<p class="note">${note}</p>`}</section>`;
-  dockTo('install');
   showSheet(`<h2>Das Karten-Spiel als App auf deinem Handy.</h2><div class="install" tabindex="0"><p>Speichere das Spiel auf dem Home-Bildschirm. Kostenlos und ohne App Store.</p><div class="ways">`
     + `<figure><svg viewBox="0 0 41 41" role="img" aria-label="QR-Code zum Karten-Spiel" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h41v41H0z"/><path fill="#000" d="${QR}"/></svg><figcaption>Mit der Handy-Kamera scannen und Website öffnen</figcaption></figure>`
     + card('iPhone', 'mit Safari', ['Website in Safari öffnen.', 'Links in der Adressleiste auf die drei Striche <b>☰</b> tippen.', '«Teilen» wählen&nbsp;<svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3"/></svg>', 'Auf «Mehr anzeigen» tippen, dann «Zum Home-Bildschirm» wählen.', 'Falls angezeigt, «Als Web-App öffnen» eingeschaltet lassen. Dann «Hinzufügen».'], 'Ältere iOS-Versionen: statt ☰ auf die drei Punkte oder direkt auf «Teilen» tippen.')
@@ -591,8 +590,8 @@ const A = {
   requests: requestSheet,
   approve: d => { if (sheetOpen) hideSheet(); host?.approve(+d.i); },
   deny: d => { if (sheetOpen) hideSheet(); host?.deny(+d.i); },
-  rules: showRules, install: showInstall, 'dock-play': () => $('.start')?.scrollTo({ top: 0, behavior: 'smooth' }), close: hideSheet, menu, 'ask-end': askEnd,
-  game: d => { store.set('game', d.v); document.querySelectorAll('.games button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); },
+  rules: showRules, close: hideSheet, menu, 'ask-end': askEnd,
+  game: d => { store.set('game', d.v); document.querySelectorAll('.dock button').forEach((b, i) => { const on = b.dataset.v === d.v; b.setAttribute('aria-pressed', on); if (on) b.parentElement.dataset.i = i; }); },
   opt: d => { swapSel = -1; if (d.k === 'game') store.set('game', d.v); host.set({ [d.k]: d.v === 'true' ? true : d.v === 'false' ? false : d.v }); }, bot: () => host.addBot(), kick: d => { swapSel = -1; host.kick(+d.i); },
   swap(d) { const i = +d.i; if (swapSel < 0) swapSel = i; else { const j = swapSel; swapSel = -1; if (i !== j) return host.swap(i, j); } render(); },
   async share() { const u = location.origin + location.pathname + location.search + '#' + V.code, text = `Komm an meinen Kartentisch. Tischnummer: ${V.code}`; try { if (navigator.share) await navigator.share({ title: 'Karten-Spiel', text, url: u }); else { await navigator.clipboard.writeText(text + ' ' + u); toast('Einladung kopiert'); } } catch { } },
